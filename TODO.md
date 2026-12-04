@@ -4,6 +4,37 @@ Build a convincing prototype of a content social platform that helps people find
 
 **Scope:** a functional prototype using Next.js API routes, PostgreSQL directly, server-managed sessions, the existing scoring engine, and labelled simulated readers. Zustand caches server responses; it no longer owns shared data. Supabase is excluded. Optional local AI is now connected through Compound Lens; production-scale infrastructure remains deferred. See [BACKEND.md](BACKEND.md) for setup and the implemented API.
 
+## Full transcript review - 4 December 2026
+
+- [x] Remove the 40-segment/11,000-character sampling path. Send every accepted segment to both applicable review passes in compact source order; keep exact source IDs and quotations. Return an explicit size/context error for oversized inputs instead of substituting an excerpt.
+- [x] Treat the complete fetched English caption track as a complete transcript. Remove unconditional YouTube-to-human-review routing and disclose the caption-only modality separately. Preserve review for genuinely partial user input, unsupported evidence, missing inputs and unresolved context.
+- [x] Add structured segment/character coverage to persisted reports, show caption scope in Lens and the creator quality panel, expose all-segment progress, and bump the cache rubric to 14 without resetting community feedback.
+- [x] Recheck the reported owned post through the actual publication gate: all 429 segments and 15,653 characters were assessed, producing allow and releasing the held post. Hosted semantic review took about 1.1 seconds. Existing original diagnostic inputs retained allow/flag/allow/review routing for useful content, withheld payoff, humor and an incomplete excerpt. No automated test suite was added.
+
+## Feed eligibility and demo recovery - 4 December 2026
+
+- [x] Keep previously assigned but unopened posts eligible on later days. Exclude actual opens/skips from future daily selections instead of treating every historic assignment as permanent consumption. Keep moderation, topic filtering and daily limits in place.
+- [x] Repair legacy empty, unfinished daily feeds and their empty session pools automatically. Preserve nonempty pools, completed feeds, ended receipts, reading history and session choices; use consistent account/feed lock ordering during repair.
+- [x] Prevent zero-match choices from replacing a working plan in both the planner and API. Show explicit empty-state guidance and keep Following available when the main selection is empty.
+- [x] Remove the "Illustrative demo" badge from seeded post cards through the shared quality-badge component. Actual model/human-review status badges and stored provenance remain available.
+
+**Validation:** Restored the reported account to 12 daily posts, four Sparks and six posts in its saved Learn/Coding session. All 60 intention/budget/topic combinations for that account produced at least two posts within budget, with an unchanged pool and allow-only content. An isolated browser account reproduced the legacy exhausted-assignment bug, verified recovery, switched Learn/Relax/Connect, retained cards when a preview had zero matches, rejected an empty plan through the API, and displayed honest exhaustion/Following states. Desktop/mobile inspection found no runtime errors or horizontal overflow. TypeScript, lint and production build passed; temporary browser accounts were removed. No automated test suite was added.
+
+## One command development startup - 4 December 2026
+
+- [x] Add `npm run dev:all` to start PostgreSQL, the Lens video worker and Next.js together, with Ollama started only when needed. Reuse existing services, check model prerequisites and worker authentication, wait for readiness, and apply migrations before opening the app. Initialize and seed only a fresh database.
+- [x] Add owned-process shutdown with Ctrl+C, including Windows terminal input handling, graceful PostgreSQL stop and a private stop marker for the Python worker. Reused services remain running. Document the command in README, BACKEND and LENS.
+
+**Validation:** TypeScript and lint passed. Manual startup brought all three services online, including Next.js with a successful database health response. Ctrl+C exited successfully and closed the owned app, database and video ports while preserving an existing Ollama process. A separate run reused an existing app and Ollama without stopping them on exit. Startup-failure cleanup also stopped the owned worker and database. No automated test suite was added.
+
+## Humor collection - 4 December 2026
+
+- [x] Add eight original comedy Sparks with four scenes each and eight humorous notes across every topic, including Indian campus life, chai, debugging, dinner bills, design feedback and everyday moments. Start with neutral evidence and zero reader ratings, views and saves; retain source provenance without claiming model verification.
+- [x] Add an explicit **Just for a laugh** collection in Explore, including the existing houseplant joke, with working topic/search filters. Keep manual-first Spark playback and finite daily/session pools unchanged. New content is immediately accessible in Explore and eligible for newly generated daily selections.
+- [x] Include all new content in the repeatable PostgreSQL seed; preserve existing posts, feedback, histories and sessions when seeding an existing database.
+
+**Validation:** Seeded 16 new records into the existing database; a repeated seed added zero duplicates. A temporary browser account verified all 17 collection items, topic/search filtering, opening a humorous note, all four scenes of a comedy Spark, manual playback and the laughter reflection option. The new daily pool contained three humorous items. Desktop/mobile checks found no runtime errors or horizontal overflow; Spark covers now fill their Explore cards. New items start without invented reader engagement, and the temporary account was removed. TypeScript, lint and production build passed. No automated test suite was added.
+
 ## Backend implementation
 
 - [x] Direct PostgreSQL schema, versioned migrations, repeatable content seed, local database launcher, and Docker alternative.

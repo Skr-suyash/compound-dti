@@ -59,7 +59,7 @@ function Planner({ initial }: { initial: SessionChoice }) {
   });
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const pool = session?.poolIds ?? [
+  const pool = session?.poolIds.length ? session.poolIds : [
     ...(feed?.items.map((i) => i.postId) ?? []),
     ...(feed?.sparks ?? []),
   ];
@@ -188,7 +188,7 @@ function Planner({ initial }: { initial: SessionChoice }) {
               </select>
             </label>
           </div>
-          <div className="mt-5 rounded-2xl bg-paper-2 p-4">
+          <div aria-live="polite" className="mt-5 rounded-2xl bg-paper-2 p-4">
             <div className="flex items-center justify-between">
               <p className="text-[12px] font-semibold text-ink">
                 Your algorithm, in the open
@@ -224,8 +224,9 @@ function Planner({ initial }: { initial: SessionChoice }) {
             </ol>
             {!plan.length && (
               <p className="mt-3 text-[12px] text-muted">
-                Nothing in this pool fits that combination. Try more time or
-                another chosen topic; we won’t pad the selection.
+                {pool.length
+                  ? "Nothing in today's pool fits that combination. Try more time or all your chosen topics. Your current selection will stay as it is."
+                  : "There are no unread posts in your topics today. You can revisit Saved or Explore; changing the time or intention won't add new posts."}
               </p>
             )}
           </div>
@@ -234,7 +235,7 @@ function Planner({ initial }: { initial: SessionChoice }) {
               Changing these controls reorders the same daily pool. It never
               loads an endless new feed.
             </p>
-            <Button disabled={busy || !changed} onClick={() => void apply()}>
+            <Button disabled={busy || !changed || !plan.length} onClick={() => void apply()}>
               {busy
                 ? "Saving…"
                 : session

@@ -331,8 +331,7 @@ export default function FeedPage() {
         <div className="my-1">
           <LaterReflections />
         </div>
-        {(session || rows.length > 0) && (
-          <>
+        <>
             <div className="mb-3 flex items-center gap-5 border-b border-line px-1 sm:mt-2 sm:mb-4">
               {(
                 [
@@ -367,6 +366,24 @@ export default function FeedPage() {
                     <FeedCard key={post.id} post={post} />
                   ))}
             </ol>
+            {tab === "selection" && !rows.length && (
+              <section aria-live="polite" className="rounded-2xl border border-line bg-card p-5 sm:p-6">
+                <h2 className="font-display text-[21px] font-medium tracking-tight text-ink">
+                  {session?.poolIds.length || feed.items.length || feed.sparks.length
+                    ? "No posts fit this session yet."
+                    : "No unread posts in your topics today."}
+                </h2>
+                <p className="mt-2 text-[13px] leading-relaxed text-body">
+                  {session?.poolIds.length || feed.items.length || feed.sparks.length
+                    ? "Use Adjust above to try more time or all your chosen topics. Your selection stays within the same daily pool."
+                    : "Your daily selection is finite. You can revisit something you saved or browse approved posts in Explore."}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-4 text-[12px] font-medium text-value">
+                  <Link href="/saved">Open Saved</Link>
+                  <Link href="/explore">Explore posts</Link>
+                </div>
+              </section>
+            )}
             {tab === "following" && !followed.length && (
               <div className="rounded-2xl border border-line bg-card p-5">
                 <p className="mb-4 text-[13px] text-body">
@@ -389,8 +406,7 @@ export default function FeedPage() {
               </p>
               <FinishSessionButton className="mt-5 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[12px] font-medium text-paper" />
             </section>
-          </>
-        )}
+        </>
       </div>
       <SocialRail />
     </div>

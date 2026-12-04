@@ -15,7 +15,15 @@ See [LENS.md](LENS.md) for the trained video-model integration, publication qual
 
 ## Run locally
 
-Install Node.js 20.9 or newer and run `npm ci` from the repository root. For the built-in local PostgreSQL setup, run `npm run db:local` in one terminal. Leave it running, then run `npm run db:setup` and `npm run dev` in another terminal.
+Install Node.js 20.9 or newer and run `npm ci` from the repository root. Complete the one-time [model setup](LENS.md#start-the-demo), including the Python environment, video checkpoints, Ollama embeddings and Groq key. Then start the complete prototype in one terminal:
+
+```powershell
+npm run dev:all
+```
+
+This starts PostgreSQL, the Lens video worker and Next.js, and starts Ollama when needed. It waits for services, applies database migrations and seeds a new database. Existing databases are migrated without reseeding, and already running services are reused. Press Ctrl+C to stop services created by this command; services you started separately stay running.
+
+To run services separately, use `npm run db:local`, `npm run lens:worker` and `npm run dev` in separate terminals. On first setup, run `npm run db:setup` after PostgreSQL starts. Ollama must also be running for embeddings.
 
 Open [http://localhost:3000](http://localhost:3000). The local launcher creates development settings in `.env.local`; keep that file private. Add your own `GROQ_API_KEY` there for hosted content review. Use [.env.example](.env.example) and [BACKEND.md](BACKEND.md) when connecting an existing PostgreSQL server or configuring email delivery.
 

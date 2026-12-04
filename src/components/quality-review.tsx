@@ -16,31 +16,28 @@ import { Button } from "./ui";
 import { CreatorCoach } from "./creator-coach";
 
 export function QualityBadge({ post }: { post: Post }) {
+  if (post.isSeed) return null;
   const q = post.quality;
   return (
     <span
       title={q?.reason}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-medium",
-        post.isSeed
-          ? "bg-paper-2 text-muted"
-          : q?.outcome === "allow"
-            ? "bg-value-soft text-value"
-            : "bg-ochre-soft text-ochre",
+        q?.outcome === "allow"
+          ? "bg-value-soft text-value"
+          : "bg-ochre-soft text-ochre",
       )}
     >
       <ShieldCheck className="h-3 w-3" />
-      {post.isSeed
-        ? "Illustrative demo"
-        : q?.humanReviewed
-          ? "Human review"
-          : q?.outcome === "allow"
-            ? "Lens reviewed"
-            : q?.outcome === "flag"
-              ? "Attention tactic flagged"
-              : q?.outcome === "review"
-                ? "Needs context"
-                : "Quality check pending"}
+      {q?.humanReviewed
+        ? "Human review"
+        : q?.outcome === "allow"
+          ? "Lens reviewed"
+          : q?.outcome === "flag"
+            ? "Attention tactic flagged"
+            : q?.outcome === "review"
+              ? "Needs context"
+              : "Quality check pending"}
     </span>
   );
 }
@@ -167,6 +164,11 @@ export function QualityReview({ post }: { post: Post }) {
               {r}
             </p>
           ))}
+          {report?.scopeNote && (
+            <p className="mt-3 text-[11px] leading-relaxed text-muted">
+              {report.coverage}. {report.scopeNote}
+            </p>
+          )}
         </div>
       )}
       {report && (

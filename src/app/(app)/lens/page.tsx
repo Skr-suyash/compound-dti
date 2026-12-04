@@ -587,7 +587,7 @@ function LensWorkspace({ postId }: { postId: string | null }) {
                         const text = await selected.text();
                         if (text.length > 30000) {
                           setError(
-                            "Use an excerpt under 30,000 characters and mark it as partial context.",
+                            "Import a complete transcript under 30,000 characters. Longer files are not partially reviewed.",
                           );
                           return;
                         }
@@ -623,9 +623,9 @@ function LensWorkspace({ postId }: { postId: string | null }) {
                   />
                 </label>
                 <p className="mt-3 text-[12px] leading-relaxed text-muted">
-                  Reads available English captions. If captions are unavailable,
-                  import a transcript or upload the clip. This mode assesses
-                  text, rather than video frames.
+                  Reviews every segment of the available English captions.
+                  If captions are unavailable, import a transcript or upload the
+                  clip. This mode assesses the transcript, including its ending.
                 </p>
               </div>
             )}
@@ -1015,6 +1015,11 @@ function LensWorkspace({ postId }: { postId: string | null }) {
                         timeStyle: "short",
                       })}
                     </p>
+                    {report.scopeNote && (
+                      <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                        {report.scopeNote}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="mt-6 grid gap-3 border-t border-line pt-5 sm:grid-cols-2">

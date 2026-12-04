@@ -4,6 +4,8 @@ Compound now uses a shared PostgreSQL database and Next.js API routes. The exist
 
 ## Run the prototype
 
+If the [Lens model setup](LENS.md#start-the-demo) is already complete, run `npm run dev:all` to start the database, app and models in one terminal. The launcher migrates existing databases without reseeding and performs initial setup for a fresh database. The commands below start the database and app separately.
+
 From `compound-app`, install dependencies with `npm install`.
 
 The simplest local option runs a real PostgreSQL server from the development dependency, without Docker:
@@ -48,7 +50,7 @@ Refresh the app. Moderation navigation and APIs require the server-stored admin 
 | Email sign-in | Expiring six-digit OTP, five verification attempts, one-time consumption, email throttling, hashed challenge evidence |
 | Google sign-in | OAuth authorization code flow with PKCE, browser-bound state, verified provider email, server-created session |
 | Onboarding and settings | Unique handle, name, biography, one to four topics, server validation, persistent profile |
-| Today | One persistent feed per user and IST date; discovery and earned-reach slots; separate bounded Sparks selection |
+| Today | One persistent feed per user and IST date; discovery and earned-reach slots; separate bounded Sparks selection. Unopened assignments stay eligible on future days; opened/skipped posts are excluded. Legacy empty, unfinished pools recover automatically without regenerating a nonempty selection. |
 | Following | Persistent follow relationships and posts from followed authors |
 | Explore and Canon | Search, topic and format filters, visible posts and Canon state; personal feedback remains separate from earned reach |
 | Publishing | Text, links, video references, images, Sparks, notes, and polls; server quotas, validation, retry-safe publish keys |
@@ -71,6 +73,8 @@ Refresh the app. Moderation navigation and APIs require the server-stored admin 
 | Prototype controls | Development-only reader simulation, per-account day override, and personal reset; shared data is preserved |
 
 New posts receive deterministic basic screening. Real model analysis through **Compound Lens** combines a reused trained video checkpoint, hosted transcript review, a fitted local classifier, and reflective votes. See [LENS.md](LENS.md) for setup and scope. Set `GROQ_API_KEY` in the server's `.env.local`; hosted review uses `openai/gpt-oss-20b` with a shared 20-second deadline. Video inference and learned embeddings remain local. Seeded historical counts remain illustrative demo evidence; the models do not establish addiction, harm, or factual truth.
+
+Rubric 14 reviews every accepted transcript segment, with explicit segment/character coverage in each report. Full fetched English captions are treated as complete transcripts; the caption-only modality is disclosed separately instead of automatically requiring human review. Pasted text remains limited to 30,000 characters; the pipeline accepts up to 60,000 transcript characters and 3,000 segments, with an explicit error rather than a sampled verdict when that limit is exceeded. Earlier sampled model reports are excluded from the current cache.
 
 ## Authentication and configuration
 

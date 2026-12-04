@@ -141,12 +141,7 @@ export async function newAnalysis(
       );
   }
   const segments = parseTranscript(input.transcript);
-  requireCondition(
-    segments.length <= 160,
-    400,
-    "TRANSCRIPT_TOO_LONG",
-    "Use at most 160 transcript segments for this prototype.",
-  );
+  analysisSegments(segments);
   if (!input.videoPath && input.source !== "youtube")
     requireCondition(
       segments.length && segments.some((s) => s.text.trim()),
@@ -180,7 +175,7 @@ export async function newAnalysis(
         : (input.sourceId ?? null),
       contentHash,
       JSON.stringify(segments),
-      input.complete ?? true,
+      source === "youtube" ? true : (input.complete ?? true),
       input.videoPath ?? null,
       postRevision,
     ],
@@ -420,10 +415,7 @@ async function executeAnalysis(id: string, fresh = false) {
       };
       report.modelRisk = fusedRisk(report);
       report.assessment = assessmentFor(report);
-      report.quality = evaluateQuality(
-        report,
-        row.complete_transcript && row.source !== "youtube",
-      );
+      report.quality = evaluateQuality(report, row.complete_transcript);
       await transaction(async (db) => {
         const saved = await db.query(
           "UPDATE lens_jobs SET status='complete',stage='Ready from an earlier model run',report=$2,transcript=$3,updated_at=now() WHERE id=$1 AND run_token=$4 AND status='running'",
@@ -453,7 +445,10 @@ async function executeAnalysis(id: string, fresh = false) {
         "application/json",
         30000,
       );
-      row = { ...row, transcript: captions.segments };
+      // The caption endpoint fetches the complete available English track.
+      // Caption-only modality is disclosed separately, not treated as a missing
+      // section of that transcript.
+      row = { ...row, transcript: captions.segments, complete_transcript: true };
     }
     if (row.source === "video") {
       await stage(
@@ -497,8 +492,8 @@ async function executeAnalysis(id: string, fresh = false) {
       row = { ...row, transcript: video.segments };
     }
     await database().query(
-      "UPDATE lens_jobs SET transcript=$2,updated_at=now() WHERE id=$1 AND run_token=$3 AND status='running'",
-      [id, JSON.stringify(row.transcript), runToken],
+      "UPDATE lens_jobs SET transcript=$2,complete_transcript=$4,updated_at=now() WHERE id=$1 AND run_token=$3 AND status='running'",
+      [id, JSON.stringify(row.transcript), runToken, row.complete_transcript],
     );
     requireCondition(
       row.transcript.map((s) => s.text).join(" ").length >= 30,
@@ -510,8 +505,8 @@ async function executeAnalysis(id: string, fresh = false) {
       id,
       runToken,
       analysisProvider() === "groq"
-        ? "Reading the promise and payoff with hosted AI"
-        : "Reading the promise and payoff locally",
+        ? `Reading all ${row.transcript.length} transcript segments with hosted AI`
+        : `Reading all ${row.transcript.length} transcript segments locally`,
     );
     const semantic = await analyzeTranscript(row.title, row.transcript);
     await stage(
@@ -524,6 +519,14 @@ async function executeAnalysis(id: string, fresh = false) {
     );
     const modelRisk = fusedRisk({ semantic, video, classifier });
     const selected = analysisSegments(row.transcript);
+    const totalCharacters = row.transcript.reduce(
+      (n, segment) => n + segment.text.length,
+      0,
+    );
+    const reviewedCharacters = selected.reduce(
+      (n, segment) => n + segment.text.length,
+      0,
+    );
     const partial =
       selected.length < row.transcript.length || !row.complete_transcript;
     const disagreement =
@@ -534,7 +537,7 @@ async function executeAnalysis(id: string, fresh = false) {
       );
     if (partial)
       semantic.uncertainty.push(
-        "Only the supplied or selected transcript context was assessed.",
+        "The supplied text was marked as an excerpt, so the original content may contain additional context.",
       );
     const report: LensReport = {
       semantic,
@@ -544,14 +547,23 @@ async function executeAnalysis(id: string, fresh = false) {
       modelRisk,
       assessment: "needs_context",
       coverage: `${selected.length} of ${row.transcript.length} transcript segments reviewed${partial ? " · partial context" : ""}`,
+      transcriptCoverage: {
+        reviewedSegments: selected.length,
+        totalSegments: row.transcript.length,
+        reviewedCharacters,
+        totalCharacters,
+        sourceComplete: row.complete_transcript,
+      },
+      ...(row.source === "youtube"
+        ? {
+            scopeNote: "All retrieved English captions were reviewed. This assessment covers the transcript; video frames and non-speech audio were not inspected.",
+          }
+        : {}),
       computedAt: new Date().toISOString(),
       cached: false,
     };
     report.assessment = assessmentFor(report);
-    report.quality = evaluateQuality(
-      report,
-      row.complete_transcript && row.source !== "youtube",
-    );
+    report.quality = evaluateQuality(report, row.complete_transcript);
     await transaction(async (db) => {
       const saved = await db.query(
         "UPDATE lens_jobs SET status='complete',stage='Evidence ready',report=$2,updated_at=now() WHERE id=$1 AND run_token=$3 AND status='running'",
@@ -654,7 +666,7 @@ export async function inspectPublishedPost(user: Account, id: string) {
       transcript: "",
       source: row.media?.kind === "youtube" ? "youtube" : "post",
       ...(row.media?.kind === "youtube" ? { sourceId: row.media.id } : {}),
-      complete: row.media?.kind !== "youtube",
+      complete: true,
     });
     await enqueueAnalysis(job);
   } catch {

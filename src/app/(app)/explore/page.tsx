@@ -19,12 +19,14 @@ import { Avatar } from "@/components/ui";
 import { QualityBadge } from "@/components/quality-review";
 import { captionFor } from "@/components/social";
 import { TOPICS, topicName } from "@/lib/seed";
+import { isHumorPost } from "@/lib/humor";
 import { authorFor, useStore } from "@/lib/store";
 import type { Post, TopicId } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const FORMATS = [
   ["all", "A little of everything"],
+  ["humor", "Just for a laugh"],
   ["note", "Conversations"],
   ["image", "In pictures"],
   ["read", "Longer thoughts"],
@@ -52,7 +54,10 @@ function DiscoveryCard({ post }: { post: Post }) {
         {visual ? (
           <div className="aspect-[4/3] overflow-hidden [&>div]:h-full [&>div]:max-h-none [&>div]:rounded-none [&>div]:border-0 [&_img]:h-full [&_img]:w-full [&_img]:object-cover">
             {post.media?.kind === "spark" ? (
-              <SparkThumb post={post} />
+              <SparkThumb
+                post={post}
+                className="w-full px-5 pt-4 pb-12 [&_p:last-child]:text-[22px]"
+              />
             ) : (
               <PostMedia post={post} variant="card" />
             )}
@@ -226,7 +231,9 @@ export default function ExplorePage() {
         p.verdict !== "stopped" &&
         (topic === "all" || p.topic === topic) &&
         (format === "all" ||
-          (format === "read"
+          (format === "humor"
+            ? isHumorPost(p.id)
+            : format === "read"
             ? ["text", "link"].includes(p.type)
             : format === "watch"
               ? ["video", "spark"].includes(p.type)
@@ -310,6 +317,11 @@ export default function ExplorePage() {
           </button>
         ))}
       </div>
+      {format === "humor" && (
+        <p className="mt-4 text-[12px] leading-relaxed text-body" role="status">
+          Short skits, campus moments, and everyday laughs. Enjoyment counts as value.
+        </p>
+      )}
       <BrowseResults key={`${q}:${topic}:${format}`} posts={visible} />
     </div>
   );

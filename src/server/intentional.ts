@@ -103,7 +103,7 @@ export async function setPlan(
     "SESSION_ENDED",
     "Your session has ended. Resume the same selection before adjusting it.",
   );
-  const poolIds = old?.poolIds ?? [
+  const poolIds = old?.poolIds.length ? old.poolIds : [
     ...feed.items.map((i) => i.postId),
     ...feed.sparks,
   ];
@@ -121,9 +121,17 @@ export async function setPlan(
     )
   ).rows.map((r) => r.handle);
   const plan = planSession(posts, items, choice, following);
+  requireCondition(
+    plan.length > 0,
+    409,
+    "NO_MATCHING_POSTS",
+    poolIds.length
+      ? "No posts in today's selection fit these choices. Try more time or all your chosen topics."
+      : "There are no unread posts in your topics today. You can revisit Saved or Explore.",
+  );
   await db.query(
     `INSERT INTO reading_sessions(id,user_id,day,intention,budget_minutes,focus_topic,pool_ids,plan)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(user_id,day) DO UPDATE SET intention=EXCLUDED.intention,budget_minutes=EXCLUDED.budget_minutes,focus_topic=EXCLUDED.focus_topic,plan=EXCLUDED.plan`,
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(user_id,day) DO UPDATE SET intention=EXCLUDED.intention,budget_minutes=EXCLUDED.budget_minutes,focus_topic=EXCLUDED.focus_topic,pool_ids=EXCLUDED.pool_ids,plan=EXCLUDED.plan`,
     [
       old?.id ?? randomUUID(),
       user.id,

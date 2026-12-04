@@ -1,4 +1,8 @@
 import type { TranscriptSegment } from "@/lib/lens-types";
+import { ApiError } from "../errors";
+
+export const MAX_TRANSCRIPT_CHARACTERS = 60000;
+export const MAX_TRANSCRIPT_SEGMENTS = 3000;
 
 function seconds(value: string) {
   const parts = value.replace(",", ".").split(":").map(Number);
@@ -77,8 +81,7 @@ export function parseTranscript(input: string): TranscriptSegment[] {
         });
     }
   }
-  // Handle punctuation-free transcripts too; never silently drop an oversized
-  // segment when selecting the model's bounded context.
+  // Handle punctuation-free transcripts without losing any source text.
   return split
     .flatMap((segment) => {
       if (segment.text.length <= 800) return [segment];
@@ -100,24 +103,20 @@ export function parseTranscript(input: string): TranscriptSegment[] {
 }
 
 export function analysisSegments(segments: TranscriptSegment[]) {
-  const selected: TranscriptSegment[] = [];
-  let size = 0;
-  // Spread a bounded context across beginning, middle, and end of long material.
-  const order =
-    segments.length > 40
-      ? [
-          ...segments.slice(0, 12),
-          ...segments.slice(
-            Math.max(12, Math.floor(segments.length / 2) - 6),
-            Math.floor(segments.length / 2) + 6,
-          ),
-          ...segments.slice(-16),
-        ]
-      : segments;
-  for (const segment of order) {
-    if (size + segment.text.length > 11000) continue;
-    selected.push(segment);
-    size += segment.text.length;
-  }
-  return selected.sort((a, b) => a.id - b.id);
+  const characters = segments.reduce(
+    (total, segment) => total + segment.text.length,
+    0,
+  );
+  if (
+    characters > MAX_TRANSCRIPT_CHARACTERS ||
+    segments.length > MAX_TRANSCRIPT_SEGMENTS
+  )
+    throw new ApiError(
+      422,
+      "TRANSCRIPT_TOO_LONG",
+      `The complete transcript exceeds this prototype's ${MAX_TRANSCRIPT_CHARACTERS.toLocaleString("en-IN")}-character or ${MAX_TRANSCRIPT_SEGMENTS.toLocaleString("en-IN")}-segment limit. No excerpt was substituted and no content verdict was produced. Use a shorter complete video or text.`,
+    );
+  // Every accepted segment goes to the reviewer, in source order. A sampled
+  // beginning/middle/end cannot establish whether the actual payoff is missing.
+  return [...segments].sort((a, b) => a.id - b.id);
 }

@@ -69,6 +69,7 @@ async function main() {
   console.log(
     "In another terminal: npm run db:setup, then npm run dev. Press Ctrl+C here to stop PostgreSQL.",
   );
+  process.send?.("compound:ready");
   let stopping = false;
   const stop = async () => {
     if (stopping) return;
@@ -78,6 +79,10 @@ async function main() {
   };
   process.on("SIGINT", () => void stop());
   process.on("SIGTERM", () => void stop());
+  process.on("message", (message) => {
+    if (message === "compound:stop") void stop();
+  });
+  process.on("disconnect", () => void stop());
 }
 
 main().catch((error) => {

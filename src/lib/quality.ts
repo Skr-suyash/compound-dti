@@ -22,7 +22,15 @@ export function evaluateQuality(
 ): QualityDecision {
   const s = report.semantic,
     limitations: string[] = [];
-  if (!complete || report.coverage.includes("partial context"))
+  const coverage = report.transcriptCoverage;
+  if (
+    !complete ||
+    report.coverage.includes("partial context") ||
+    (coverage &&
+      (!coverage.sourceComplete ||
+        coverage.reviewedSegments < coverage.totalSegments ||
+        coverage.reviewedCharacters < coverage.totalCharacters))
+  )
     limitations.push("Only part of the content was reviewed.");
   if (s.evidenceRejected)
     limitations.push(

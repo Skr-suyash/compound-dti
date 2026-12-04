@@ -1,4 +1,5 @@
 import { STAGE_NAMES, STAGE_TARGETS, posteriorFor } from "./scoring";
+import { HUMOR_POSTS } from "./humor";
 import type {
   AiScores,
   Author,
@@ -273,6 +274,7 @@ interface PostSeed {
   status?: Post["status"];
   stageRatings?: number;
   stageShown?: number;
+  impressions?: number;
   saves?: number;
   reports?: number;
 }
@@ -326,7 +328,7 @@ function build(s: PostSeed, now: number): Post {
     stageRatings: s.stageRatings ?? Math.min(total, Math.round(total * 0.4)),
     stageShown: s.stageShown ?? Math.round(target * 0.6),
     stageTarget: target,
-    impressions: Math.round(total * 1.45) + 3,
+    impressions: s.impressions ?? Math.round(total * 1.45) + 3,
     saves: s.saves ?? Math.round(total * 0.18),
     reports: s.reports ?? 0,
     events: history(s.stage, s.verdict, createdAt, s.counts, s.ai.aiQuality),
@@ -1928,6 +1930,22 @@ const REPLIES: Record<string, ReplySeed[]> = {
 };
 
 export function seedPosts(now = Date.now()): Post[] {
+  const humor: PostSeed[] = HUMOR_POSTS.map((post, index) => ({
+    ...post,
+    type: post.media ? "spark" : "note",
+    ageH: 0.1 + index * 0.05,
+    stage: 0,
+    verdict: "testing",
+    counts: c(0, 0, 0, 0),
+    stageRatings: 0,
+    stageShown: 0,
+    impressions: 0,
+    saves: 0,
+    ai: {
+      ...ai(0.5, 0.5, 0.5, "Original fictional humor; not a model-verified safety claim."),
+      engine: "Illustrative content",
+    },
+  }));
   const social: PostSeed[] = [
     {
       id: "social-small-moment",
@@ -2033,7 +2051,7 @@ export function seedPosts(now = Date.now()): Post[] {
       },
     },
   ];
-  return [...social, ...SEEDS, ...MEDIA_SEEDS, ...NOTE_SEEDS].map((s) =>
+  return [...humor, ...social, ...SEEDS, ...MEDIA_SEEDS, ...NOTE_SEEDS].map((s) =>
     build(s, now),
   );
 }

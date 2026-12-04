@@ -88,6 +88,14 @@ export interface LensReport {
   } | null;
   assessment: "review_suggested" | "likely_worthwhile" | "needs_context";
   coverage: string;
+  transcriptCoverage?: {
+    reviewedSegments: number;
+    totalSegments: number;
+    reviewedCharacters: number;
+    totalCharacters: number;
+    sourceComplete: boolean;
+  };
+  scopeNote?: string;
   computedAt: string;
   cached: boolean;
   classifierNote?: string;

@@ -14,6 +14,7 @@ import { randomUUID } from "node:crypto";
 import { demoEnabled, type Account } from "./auth";
 import { lock, type Db } from "./db";
 import { sessionFor, receiptsFor, dueReflections } from "./intentional";
+import { planSession } from "@/lib/intentions";
 
 export const POST_SELECT = `SELECT p.author_id, jsonb_build_object(
   'id',p.id,'isSeed',p.is_seed,'authorHandle',u.handle,'topic',p.topic,'type',p.type,'title',p.title,'body',p.body,
@@ -69,6 +70,8 @@ export function dayFor(user: Account) {
 
 export async function ensureDailyFeed(db: Db, user: Account) {
   if (!user.handle) return null;
+  // Empty-session repair writes state: follow the same lock order as mutations.
+  await lock(db, `account:${user.id}`);
   await lock(db, `feed:${user.id}`);
   const day = dayFor(user);
   let feed = (
@@ -77,13 +80,23 @@ export async function ensureDailyFeed(db: Db, user: Account) {
       [user.id, day],
     )
   ).rows[0];
-  if (!feed) {
+  const existingSession = feed ? await sessionFor(db, user, day) : null;
+  const repairEmpty =
+    feed &&
+    !feed.completed_at &&
+    (!existingSession ||
+      (existingSession.status !== "ended" &&
+        existingSession.poolIds.length === 0 &&
+        existingSession.plan.length === 0)) &&
+    !(await db.query("SELECT 1 FROM feed_items WHERE feed_id=$1 LIMIT 1", [feed.id])).rowCount;
+  if (!feed || repairEmpty) {
     const config = await configFor(db);
     const posts = await loadPosts(db, user);
     const seen = new Set(
       (
         await db.query<{ post_id: string }>(
-          "SELECT DISTINCT post_id FROM feed_items i JOIN daily_feeds f ON f.id=i.feed_id WHERE f.user_id=$1",
+          // Being assigned a post is not the same as opening or skipping it.
+          "SELECT DISTINCT post_id FROM reads WHERE user_id=$1 AND (opened OR skipped)",
           [user.id],
         )
       ).rows.map((r) => r.post_id),
@@ -98,12 +111,13 @@ export async function ensureDailyFeed(db: Db, user: Account) {
     };
     const items = buildFeed(args);
     const sparks = buildSparks(args);
-    const id = randomUUID();
-    await db.query("INSERT INTO daily_feeds(id,user_id,day) VALUES($1,$2,$3)", [
-      id,
-      user.id,
-      day,
-    ]);
+    const id = feed?.id ?? randomUUID();
+    if (!feed)
+      await db.query("INSERT INTO daily_feeds(id,user_id,day) VALUES($1,$2,$3)", [
+        id,
+        user.id,
+        day,
+      ]);
     for (let position = 0; position < items.length; position++)
       await db.query(
         "INSERT INTO feed_items(feed_id,post_id,position,slot) VALUES($1,$2,$3,$4)",
@@ -114,6 +128,20 @@ export async function ensureDailyFeed(db: Db, user: Account) {
         "INSERT INTO feed_items(feed_id,post_id,position,slot,spark) VALUES($1,$2,$3,'discovery',true)",
         [id, sparks[position], position],
       );
+    if (repairEmpty && existingSession && items.length + sparks.length > 0) {
+      const following = (
+        await db.query<{ handle: string }>(
+          "SELECT u.handle FROM follows f JOIN users u ON u.id=f.followed_id WHERE f.follower_id=$1",
+          [user.id],
+        )
+      ).rows.map((r) => r.handle);
+      const pool = [...items, ...sparks.map((postId) => ({ postId, slot: "discovery" as const }))];
+      const plan = planSession(posts, pool, existingSession, following);
+      await db.query(
+        "UPDATE reading_sessions SET pool_ids=$2,plan=$3 WHERE id=$1 AND cardinality(pool_ids)=0 AND status<>'ended'",
+        [existingSession.id, pool.map((item) => item.postId), JSON.stringify(plan)],
+      );
+    }
     feed = { id, completed_at: null };
   }
   const rows = (
