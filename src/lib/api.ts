@@ -24,7 +24,7 @@ export async function api<T>(
       ...headers,
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(30000),
   });
   const data = await response.json().catch(() => null);
   if (!response.ok)

@@ -10,6 +10,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit --incremental false",
     "db:local": "tsx scripts/local-postgres.ts",
+    "db:cloud": "tsx scripts/cloud-database.ts",
     "db:migrate": "tsx scripts/database.ts migrate",
     "db:seed": "tsx scripts/database.ts seed",
     "db:setup": "tsx scripts/database.ts setup",

@@ -138,7 +138,12 @@ async function main() {
   const dbPort = Number(process.env.LOCAL_POSTGRES_PORT ?? 55432);
   const configured = process.env.DATABASE_URL;
   const target = configured ? new URL(configured) : new URL(`postgresql://127.0.0.1:${dbPort}`);
-  if (await listening(hostname(target), Number(target.port || 5432))) {
+  const remoteDatabase = !local(hostname(target));
+  if (remoteDatabase) {
+    // Remote endpoints may need DNS/TLS negotiation or a serverless wake-up.
+    // Validate them through PostgreSQL below, not a 600 ms local port probe.
+    log("Using the configured online PostgreSQL database.");
+  } else if (await listening(hostname(target), Number(target.port || 5432))) {
     if (!configured) throw new Error("PostgreSQL is already running. Set its DATABASE_URL in .env.local.");
     log("Reusing the configured PostgreSQL server.");
   } else {
@@ -149,7 +154,7 @@ async function main() {
     loadEnvConfig(root, true, console, true);
   }
   // Inspect the schema, then choose fresh setup or migrations without reseeding existing data.
-  const db = new Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
+  const db = new Client({ connectionString: process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL, connectionTimeoutMillis: remoteDatabase ? 30000 : 5000, enableChannelBinding: true });
   let fresh: boolean;
   try {
     await db.connect();

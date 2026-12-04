@@ -33,6 +33,36 @@ Copy `.env.example` to `.env.local`, set `DATABASE_URL`, and replace `AUTH_SECRE
 
 Alternatively, `docker compose up -d postgres` starts the database described in `compose.yaml` on loopback port 5432. Use the matching connection string from `.env.example`. This option requires a working Docker daemon.
 
+### Move all existing data to hosted PostgreSQL
+
+Use an empty PostgreSQL 17 or newer database, such as a Neon project. Put its **direct/unpooled** connection string in the private `.env.local` as `CLOUD_DATABASE_URL`. Keep `DATABASE_URL` pointing at the current local database until verification succeeds. The migration enforces certificate-verified TLS for the online connection.
+
+```powershell
+npm run db:cloud -- backup
+# Pause the app and let model jobs finish for the final cutover.
+npm run db:cloud -- migrate
+```
+
+The backup command takes a consistent read-only snapshot into the ignored `.local/database-backups` directory. These compressed Compound snapshots contain private database rows and the exact versioned schema; they are not `pg_dump` archives and must not be published. They preserve database-produced JSON text without converting numeric values, timestamps or binary media through JavaScript.
+
+The migration refuses a populated destination or PostgreSQL older than 17. It replays the project's PostgreSQL 17-compatible SQL and copies typed rows, rather than restoring a newer-major-version `pg_dump` archive. It takes a fresh backup, holds source table write locks during the copy, recreates the exact applied migrations, and copies all application tables, including accounts, posts, media, model records, feedback and history. Foreign-key checks are deferred within the destination transaction to handle the post/analysis reference cycle, then validated and restored to their original definitions. Identity sequence counters are preserved. Both connections use UTC and the same bytea output for canonical verification across server defaults. Every table's row count and row checksum must match before the destination commits.
+
+Only after successful verification does the command update `DATABASE_URL` to the cloud connection and retain the original as `LOCAL_DATABASE_URL`. The local cluster remains intact. Restart the app against the new configuration before accepting writes; the connection pool also replaces a cached connection if Next.js reloads a changed URL. Keep the existing `AUTH_SECRET`. Other app instances must use the same cloud connection for shared data; hosting the web app itself is a separate step.
+
+**Completed migration, 5 December 2026:** copied the local PostgreSQL 18.7 database into a separate `compound_dti` database on Neon PostgreSQL 17.12. All 38 tables passed exact row verification, including 81 posts, 21 users and 112 analysis records. The existing five tables in the supplied project's original database were left untouched. The app's private connection now points to Neon and `LOCAL_DATABASE_URL` retains the original local connection. A fresh private snapshot is retained in `.local/database-backups`. The launcher validates remote PostgreSQL through its driver rather than a short local-port probe; connection budgets allow for cloud wake-up and TLS negotiation.
+
+The app passed an authenticated cloud read, save, independent-connection verification, subsequent app read and unsave while local PostgreSQL was stopped. The temporary account was removed afterward; original users and posts were preserved. `npm run dev:all` uses the online database and can reuse already running app/model services. The web app and local model worker still run on their existing host; this database migration does not deploy those services.
+
+### Cloud connection reliability
+
+For Neon, use its pooled endpoint in `DATABASE_URL` and the direct endpoint in `DATABASE_URL_UNPOOLED`. Administrative database commands, startup schema checks and backups use the direct setting; regular API traffic uses the pooled one. See [Neon's connection guidance](https://neon.com/docs/connect/connection-pooling). The private environment is configured this way for `compound_dti`.
+
+The application keeps one bounded pool per server process, reuses idle connections for up to 60 seconds and recycles connections after five minutes. Acquisition has an eight-second budget and can retry one broken initial connection before any SQL runs. A queue timeout is not retried, and transactions or writes are never replayed automatically. Broken rollback connections are discarded. Transaction-local statement and lock limits work with the pooler; unavailable connections produce a retryable 503 rather than an unexplained 500.
+
+State reads batch account collections into one query. Existing daily feeds load without holding account/feed locks; creating or repairing a feed still acquires the established locks and rechecks before writing. Initial feed entries are inserted in one batch. Periodic session and reading updates return small state patches instead of reloading the entire catalog while holding account/post locks. The client merges those patches and uses a 30-second API deadline for a bounded cold reconnect.
+
+**Observed verification:** all 25 state fields matched the previous implementation. A warm comparison took about 11 seconds before and 3.5 seconds after on the configured connection. Eight simultaneous authenticated state/tracking requests all completed, with a maximum of about 12.7 seconds and no remaining database lock waiters. Heartbeat replies were about 5.6 KB versus a 149 KB full state. Repeated heartbeat IDs did not count time twice; save/unsave and fresh topic-filtered feed creation also passed. Temporary verification accounts were removed; all original 21 users and 81 posts remain.
+
 ### Configure a moderator
 
 Set `ADMIN_EMAILS` before an email's first verified sign-in, or grant the role to an account that has already signed in:
@@ -80,7 +110,8 @@ Rubric 14 reviews every accepted transcript segment, with explicit segment/chara
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | Direct PostgreSQL connection string; use TLS settings appropriate to the database host |
+| `DATABASE_URL` | Application PostgreSQL connection; use Neon's pooled endpoint with verified TLS online |
+| `DATABASE_URL_UNPOOLED` | Direct endpoint for schema/administrative commands and backups; defaults to `DATABASE_URL` |
 | `DATABASE_POOL_SIZE` | Pool size per server process, default 10 |
 | `APP_URL` | Application origin for mutation checks and OAuth callbacks |
 | `AUTH_SECRET` | At least 32 random characters used to protect OTP hashes |
@@ -99,7 +130,7 @@ Register `${APP_URL}/api/v1/auth/google/callback` with Google. The Google button
 
 All paths below begin with `/api/v1`. Mutations require `Content-Type: application/json` and `X-Compound-Request: 1`. Browser cookies identify the account. Cross-origin mutations are rejected. Errors have the form `{ "error": { "code": "...", "message": "...", "requestId": "..." } }`.
 
-The frontend's mutations return `{ "result": ..., "state": ... }`. `state` is a fresh, authorized snapshot used to reconcile the existing screens. The initial snapshot contains at most 1,000 recent posts visible to the current account; this is a prototype synchronization boundary, not a production feed architecture.
+Most frontend mutations return `{ "result": ..., "state": ... }`. `state` is a fresh, authorized snapshot used to reconcile the existing screens. Session heartbeats and reading events return `{ "result": null, "patch": ... }`; the client merges the supplied session/history/reading fields without clearing the catalog or other state. The initial snapshot contains at most 1,000 recent posts visible to the current account; this is a prototype synchronization boundary, not a production feed architecture.
 
 | Method | Path | Body or behavior |
 | --- | --- | --- |
@@ -196,7 +227,9 @@ The shared state snapshot includes `session`, `receipts` (latest 14), `myFeedbac
 
 Session ranking uses 65% disclosed format fit, 25% reader value under a neutral prior, and 10% explicitly followed authors. Post length is an estimate used to fit a plan, never a passive engagement signal. Adjustments do not regenerate the candidate pool. Following and Explore remain deliberate browsing destinations under the same session clock.
 
-Active time is a client-reported estimate of visible, focused interaction across app navigation. Hidden, unfocused, explicitly paused, ended, and two-minute-idle periods do not accumulate. Server time bounds and event deduplication prevent repeated time submissions from inflating the counter; this is not proof of human attention. At the selected time, the UI offers a stopping cue without forcing a lockout. Unsent time can be lost if the browser or network closes abruptly.
+The visible session timer runs locally in the browser using a monotonic clock. Elapsed seconds are saved in local storage per account and session, survive navigation and refresh, and are never rebased by database responses. A browser without a saved value starts from the existing session total once. Pause and finish freeze the display immediately while their requests complete. This local counter is specific to that browser; it is not a live cross-device clock.
+
+Active time is a client-reported estimate of visible, focused interaction across app navigation. Hidden, unfocused, explicitly paused, ended, and two-minute-idle periods do not accumulate. Background heartbeats still persist statistics to Neon for history and receipts. Server time bounds and event deduplication prevent repeated submissions from inflating those records; this is not proof of human attention. At the selected time, the UI offers a stopping cue without forcing a lockout. Unsent time can be lost from server records if the browser or network closes abruptly, without resetting the locally saved display.
 
 Immediate ratings retain their original meaning. A later reflection replaces the same eligible account's current reach contribution; it never doubles the independent reader count or stage evidence. Without an eligible immediate reflection, later feedback is personal insight only. A stopped post can earn further reach if corrected evidence clears the existing thresholds. AI scores are separate from feed and reach priors. Personal relevance reasons do not affect reach, and dislike alone cannot trigger an automatic junk penalty. New feed-completion and voting-agreement rewards are disabled; old ledger records are preserved as history.
 

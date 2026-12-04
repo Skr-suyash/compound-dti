@@ -1,11 +1,8 @@
 import type {
   AppData,
-  Author,
   DayFeed,
   DayStat,
-  LedgerEntry,
   Post,
-  RatingValue,
   TopicId,
 } from "@/lib/types";
 import { DEFAULT_CONFIG } from "@/lib/scoring";
@@ -15,6 +12,7 @@ import { demoEnabled, type Account } from "./auth";
 import { lock, type Db } from "./db";
 import { sessionFor, receiptsFor, dueReflections } from "./intentional";
 import { planSession } from "@/lib/intentions";
+import { accountData, readerData } from "./state-query";
 
 export const POST_SELECT = `SELECT p.author_id, jsonb_build_object(
   'id',p.id,'isSeed',p.is_seed,'authorHandle',u.handle,'topic',p.topic,'type',p.type,'title',p.title,'body',p.body,
@@ -70,10 +68,19 @@ export function dayFor(user: Account) {
 
 export async function ensureDailyFeed(db: Db, user: Account) {
   if (!user.handle) return null;
+  const day = dayFor(user);
+  // Most reads use an existing immutable daily pool. Do not serialize those
+  // requests behind the account lock for the whole application snapshot.
+  const ready = (await db.query<{ id: string; completed_at: Date | null }>(
+    `SELECT f.id,f.completed_at FROM daily_feeds f WHERE f.user_id=$1 AND f.day=$2
+      AND (f.completed_at IS NOT NULL OR EXISTS(SELECT 1 FROM feed_items i WHERE i.feed_id=f.id)
+        OR EXISTS(SELECT 1 FROM reading_sessions s WHERE s.user_id=f.user_id AND s.day=f.day AND s.status='ended'))`,
+    [user.id, day],
+  )).rows[0];
+  if (ready) return feedView(db, ready, day);
   // Empty-session repair writes state: follow the same lock order as mutations.
   await lock(db, `account:${user.id}`);
   await lock(db, `feed:${user.id}`);
-  const day = dayFor(user);
   let feed = (
     await db.query<{ id: string; completed_at: Date | null }>(
       "SELECT id,completed_at FROM daily_feeds WHERE user_id=$1 AND day=$2",
@@ -118,15 +125,16 @@ export async function ensureDailyFeed(db: Db, user: Account) {
         user.id,
         day,
       ]);
-    for (let position = 0; position < items.length; position++)
+    const feedRows = [
+      ...items.map((item, position) => ({ ...item, position, spark: false })),
+      ...sparks.map((postId, position) => ({ postId, position, slot: "discovery", spark: true })),
+    ];
+    if (feedRows.length)
       await db.query(
-        "INSERT INTO feed_items(feed_id,post_id,position,slot) VALUES($1,$2,$3,$4)",
-        [id, items[position].postId, position, items[position].slot],
-      );
-    for (let position = 0; position < sparks.length; position++)
-      await db.query(
-        "INSERT INTO feed_items(feed_id,post_id,position,slot,spark) VALUES($1,$2,$3,'discovery',true)",
-        [id, sparks[position], position],
+        `INSERT INTO feed_items(feed_id,post_id,position,slot,spark)
+         SELECT $1,x."postId",x.position,x.slot,x.spark FROM jsonb_to_recordset($2::jsonb)
+         AS x("postId" text,position int,slot text,spark boolean)`,
+        [id, JSON.stringify(feedRows)],
       );
     if (repairEmpty && existingSession && items.length + sparks.length > 0) {
       const following = (
@@ -144,6 +152,10 @@ export async function ensureDailyFeed(db: Db, user: Account) {
     }
     feed = { id, completed_at: null };
   }
+  return feedView(db, feed, day);
+}
+
+async function feedView(db: Db, feed: { id: string; completed_at: Date | null }, day: string) {
   const rows = (
     await db.query<{
       post_id: string;
@@ -199,144 +211,32 @@ export async function historyFor(db: Db, user: Account): Promise<DayStat[]> {
   }));
 }
 
+export async function trackingSnapshot(db: Db, user: Account, includeReads = true): Promise<Partial<AppData>> {
+  const day = dayFor(user);
+  const patch: Partial<AppData> = includeReads ? await readerData(db, user.id, day) : {};
+  patch.session = await sessionFor(db, user, day);
+  patch.history = await historyFor(db, user);
+  return patch;
+}
+
 export async function snapshot(db: Db, user: Account): Promise<AppData> {
   const feed = await ensureDailyFeed(db, user);
   const posts = await loadPosts(db, user);
-  const authors = (
-    await db.query<Author>(
-      "SELECT handle,name,bio,tone FROM users WHERE handle IS NOT NULL ORDER BY joined_at",
-    )
-  ).rows;
-  const ratings = (
-    await db.query<{ post_id: string; value: RatingValue }>(
-      "SELECT post_id,value FROM ratings WHERE user_id=$1",
-      [user.id],
-    )
-  ).rows;
-  const reads = (
-    await db.query<{
-      post_id: string;
-      seconds: number;
-      opened: boolean;
-      skipped: boolean;
-    }>(
-      "SELECT post_id,seconds,opened,skipped FROM reads WHERE user_id=$1 AND day=$2",
-      [user.id, dayFor(user)],
-    )
-  ).rows;
-  const ids = async (table: "saves" | "reports" | "impressions") =>
-    (
-      await db.query<{ post_id: string }>(
-        `SELECT post_id FROM ${table} WHERE user_id=$1`,
-        [user.id],
-      )
-    ).rows.map((r) => r.post_id);
-  const ledger = (
-    await db.query<{ data: LedgerEntry }>(
-      "SELECT jsonb_build_object('id',id,'at',floor(extract(epoch from created_at)*1000),'currency',currency,'topic',topic,'amount',amount,'reason',reason,'postId',post_id) data FROM ledger_entries WHERE user_id=$1 ORDER BY created_at",
-      [user.id],
-    )
-  ).rows.map((r) => r.data);
+  const personal = await accountData(db, user.id, dayFor(user));
   return {
+    ...personal,
     session: await sessionFor(db, user, dayFor(user)),
     receipts: await receiptsFor(db, user),
     laterQueue: await dueReflections(db, user, dayFor(user)),
-    myFeedback: Object.fromEntries(
-      (
-        await db.query<{
-          post_id: string;
-          reason: import("@/lib/intentions").ValueReason | null;
-          note: string;
-          eligible: boolean;
-          later_value: number | null;
-        }>(
-          "SELECT r.post_id,r.reason,r.note,r.eligible,l.value later_value FROM ratings r LEFT JOIN later_reflections l ON l.user_id=r.user_id AND l.post_id=r.post_id WHERE r.user_id=$1",
-          [user.id],
-        )
-      ).rows.map((r) => [
-        r.post_id,
-        {
-          reason: r.reason,
-          note: r.note,
-          eligible: r.eligible,
-          laterValue: r.later_value,
-        },
-      ]),
-    ),
-    user:
-      user.handle && user.name
-        ? {
-            id: user.id,
-            role: user.role,
-            handle: user.handle,
-            name: user.name,
-            bio: user.bio,
-            topics: user.topics,
-            joinedAt: user.joined_at.getTime(),
-          }
-        : null,
+    user: user.handle && user.name ? {
+      id: user.id, role: user.role, handle: user.handle, name: user.name,
+      bio: user.bio, topics: user.topics, joinedAt: user.joined_at.getTime(),
+    } : null,
     authenticated: true,
     demoTools: demoEnabled(),
-    authors,
     posts,
     feed,
-    config: await configFor(db),
-    myRatings: Object.fromEntries(ratings.map((r) => [r.post_id, r.value])),
-    reads: Object.fromEntries(
-      reads.map((r) => [
-        r.post_id,
-        { opened: r.opened, seconds: r.seconds, skipped: r.skipped },
-      ]),
-    ),
-    saved: await ids("saves"),
-    reported: await ids("reports"),
-    seen: await ids("impressions"),
-    helpful: (
-      await db.query<{ reply_id: string }>(
-        "SELECT reply_id FROM reply_helpful WHERE user_id=$1",
-        [user.id],
-      )
-    ).rows.map((r) => r.reply_id),
-    following: (
-      await db.query<{ handle: string }>(
-        "SELECT u.handle FROM follows f JOIN users u ON u.id=f.followed_id WHERE f.follower_id=$1",
-        [user.id],
-      )
-    ).rows.map((r) => r.handle),
-    watched: (
-      await db.query<{ post_id: string }>(
-        "SELECT DISTINCT post_id FROM reads WHERE user_id=$1 AND watched",
-        [user.id],
-      )
-    ).rows.map((r) => r.post_id),
-    votes: Object.fromEntries(
-      (
-        await db.query<{ post_id: string; option_index: number }>(
-          "SELECT post_id,option_index FROM poll_votes WHERE user_id=$1",
-          [user.id],
-        )
-      ).rows.map((r) => [r.post_id, r.option_index]),
-    ),
-    circles: (
-      await db.query<{ circle_id: string }>(
-        "SELECT circle_id FROM circle_members WHERE user_id=$1",
-        [user.id],
-      )
-    ).rows.map((r) => r.circle_id),
-    circleStats: Object.fromEntries(
-      (
-        await db.query<{
-          id: string;
-          members: number;
-          active: number;
-        }>(`SELECT c.id,
-      (SELECT count(*)::int FROM circle_members m WHERE m.circle_id=c.id) members,
-      (SELECT count(DISTINCT m.user_id)::int FROM circle_members m JOIN reads r ON r.user_id=m.user_id JOIN posts p ON p.id=r.post_id
-        WHERE m.circle_id=c.id AND p.topic=c.topic AND r.updated_at>now()-interval '1 day') active FROM circles c`)
-      ).rows.map((r) => [r.id, { members: r.members, active: r.active }]),
-    ),
     activitySeenAt: user.activity_seen_at.getTime(),
     history: await historyFor(db, user),
-    ledger,
   };
 }

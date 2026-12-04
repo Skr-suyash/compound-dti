@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
@@ -24,7 +24,10 @@ import {
 } from "@/lib/intentions";
 import { TOPICS, topicName } from "@/lib/seed";
 import { useStore } from "@/lib/store";
-import { flushSessionClock, registerSessionFlush } from "@/lib/session-clock";
+import {
+  flushSessionClock, registerSessionFlush, localSessionClock,
+  emptyClockSubscribe, emptyClockSnapshot,
+} from "@/lib/session-clock";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui";
 
@@ -270,13 +273,16 @@ export function FinishSessionButton({ className }: { className?: string }) {
     );
   async function finish() {
     setBusy(true);
+    const account = useStore.getState().user;
+    const localClock = localSessionClock(account?.id ?? account?.handle ?? "reader", session!.id, session!.activeSeconds);
+    localClock.pause();
     await flushSessionClock();
     await useStore.getState().sessionAction("finish", reflection);
     setBusy(false);
     if (!useStore.getState().syncError) {
       dialog.current?.close();
       router.push("/session");
-    }
+    } else localClock.resume();
   }
   return (
     <>
@@ -328,21 +334,35 @@ export function FinishSessionButton({ className }: { className?: string }) {
 
 export function SessionBar() {
   const session = useStore((s) => s.session);
+  const account = useStore((s) => s.user?.id ?? s.user?.handle ?? "reader");
   const sessionId = session?.id,
     sessionStatus = session?.status;
-  const [local, setLocal] = useState(0);
+  const initialSeconds = session?.activeSeconds ?? 0;
+  const browserClock = useMemo(
+    () => sessionId ? localSessionClock(account, sessionId, initialSeconds) : null,
+    [account, sessionId, initialSeconds],
+  );
+  const elapsed = useSyncExternalStore(
+    browserClock?.subscribe ?? emptyClockSubscribe,
+    browserClock?.getSnapshot ?? emptyClockSnapshot,
+    browserClock?.getServerSnapshot ?? emptyClockSnapshot,
+  );
+  const [controlling, setControlling] = useState(false);
   useEffect(() => {
-    if (!sessionId || sessionStatus !== "active") return;
+    if (!sessionId || sessionStatus !== "active" || !browserClock) return;
+    browserClock.resume();
     let pending = 0,
-      lastActivity = Date.now(),
-      disposed = false;
+      lastActivity = performance.now(),
+      lastSample = performance.now(),
+      fraction = 0;
     let inFlight: Promise<void> | null = null;
     const awake = () =>
+      !browserClock.isPaused &&
       document.visibilityState === "visible" &&
       document.hasFocus() &&
-      Date.now() - lastActivity < 120000;
+      performance.now() - lastActivity < 120000;
     const activity = () => {
-      lastActivity = Date.now();
+      lastActivity = performance.now();
     };
     async function flush() {
       if (inFlight) await inFlight;
@@ -352,18 +372,30 @@ export function SessionBar() {
       inFlight = useStore.getState().sessionHeartbeat(sessionId!, seconds);
       await inFlight;
       inFlight = null;
-      if (!disposed) setLocal(pending);
     }
     const unregister = registerSessionFlush(flush);
     const timer = setInterval(() => {
+      const now = performance.now();
+      const delta = Math.max(0, (now - lastSample) / 1000);
+      lastSample = now;
       if (awake()) {
-        pending = Math.min(30, pending + 1);
-        setLocal(pending);
+        fraction += delta;
+        const seconds = Math.floor(fraction);
+        if (seconds > 0) {
+          fraction -= seconds;
+          pending = Math.min(30, pending + seconds);
+          browserClock.advance(seconds);
+        }
       }
-      if (pending >= 15) void flush();
-    }, 1000);
+      if (pending >= 15 && !inFlight) void flush();
+    }, 250);
     const visibility = () => {
+      lastSample = performance.now();
       void flush();
+    };
+    const focus = () => {
+      lastSample = performance.now();
+      lastActivity = performance.now();
     };
     const unload = () => {
       if (!pending) return;
@@ -387,18 +419,21 @@ export function SessionBar() {
     for (const event of ["pointerdown", "keydown", "scroll", "touchstart"])
       window.addEventListener(event, activity, { passive: true });
     document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("focus", focus);
+    window.addEventListener("blur", visibility);
     window.addEventListener("pagehide", unload);
     return () => {
-      disposed = true;
       clearInterval(timer);
       unregister();
       unload();
       for (const event of ["pointerdown", "keydown", "scroll", "touchstart"])
         window.removeEventListener(event, activity);
       document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("focus", focus);
+      window.removeEventListener("blur", visibility);
       window.removeEventListener("pagehide", unload);
     };
-  }, [sessionId, sessionStatus]);
+  }, [sessionId, sessionStatus, browserClock]);
   if (!session)
     return (
       <div className="border-b border-line bg-value-soft/40 px-5 py-3 text-[12px] text-body">
@@ -408,9 +443,7 @@ export function SessionBar() {
         before starting a session.
       </div>
     );
-  const elapsed =
-      session.activeSeconds + (session.status === "active" ? local : 0),
-    over = elapsed >= session.budgetMinutes * 60;
+  const over = elapsed >= session.budgetMinutes * 60;
   return (
     <div
       className={cn(
@@ -423,7 +456,7 @@ export function SessionBar() {
         className="flex items-center gap-2 text-[11px] text-body"
       >
         <Clock3 className="h-3.5 w-3.5 text-value" />
-        <span>
+        <span data-session-clock>
           {session.status === "ended"
             ? "Session finished"
             : `${INTENTIONS[session.intention].short} · ${clock(elapsed)} / ${session.budgetMinutes}:00`}
@@ -440,13 +473,18 @@ export function SessionBar() {
       <div className="flex items-center gap-3">
         {session.status !== "ended" && (
           <button
+            disabled={controlling}
             onClick={async () => {
+              setControlling(true);
+              if (browserClock && session.status === "active") browserClock.pause();
               await flushSessionClock();
               await useStore
                 .getState()
                 .sessionAction(
                   session.status === "active" ? "pause" : "resume",
                 );
+              if (browserClock && useStore.getState().session?.status === "active") browserClock.resume();
+              setControlling(false);
             }}
             className="flex items-center gap-1 text-[11px] text-muted"
           >

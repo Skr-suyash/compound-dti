@@ -24,6 +24,7 @@ import {
   ensureDailyFeed,
   snapshot,
   loadPosts,
+  trackingSnapshot,
 } from "./state";
 import * as intentional from "./intentional";
 import * as content from "./content";
@@ -215,7 +216,7 @@ export async function handleApi(request: Request, segments: string[]) {
       }
       if (path === "session/heartbeat" && method === "POST") {
         await intentional.tick(db, user, dayFor(user), input);
-        return finish();
+        return json({ result: null, patch: await trackingSnapshot(db, user, false) });
       }
       if (
         ["session/pause", "session/resume", "session/finish"].includes(path) &&
@@ -330,7 +331,7 @@ export async function handleApi(request: Request, segments: string[]) {
           action === "quality-check" &&
           method === "POST"
         ) {
-          await rateLimit(`quality-check:${user.id}`, 6, 600);
+          await rateLimit(`quality-check:${user.id}`, 6, 600, db);
           await quality.recheck(db, user, id);
           after(() => inspectPublishedPost(user!, id));
           return finish();
@@ -359,7 +360,7 @@ export async function handleApi(request: Request, segments: string[]) {
             id,
             schema.readSchema.parse(input),
           );
-          return finish();
+          return json({ result: null, patch: await trackingSnapshot(db, user) });
         }
         if (action === "rating" && method === "PUT") {
           const { value, reason, note } = schema.ratingSchema.parse(input);
@@ -657,6 +658,7 @@ export async function handleApi(request: Request, segments: string[]) {
     );
     const unavailable =
       ["ECONNREFUSED", "ENOTFOUND", "3D000", "42P01", "28P01"].includes(code) ||
+      (error instanceof Error && /timeout exceeded when trying to connect|connection.*timeout|connection terminated unexpectedly/i.test(error.message)) ||
       !process.env.DATABASE_URL;
     return json(
       {

@@ -7,6 +7,10 @@ import { AUTHORS, CIRCLES, seedPosts } from "../src/lib/seed";
 import { DEFAULT_CONFIG } from "../src/lib/scoring";
 
 loadEnvConfig(process.cwd());
+// Schema/administrative commands use the continuous direct connection. The
+// application can independently use Neon's transaction-pooled endpoint.
+if (process.env.DATABASE_URL_UNPOOLED)
+  process.env.DATABASE_URL = process.env.DATABASE_URL_UNPOOLED;
 
 async function migrate() {
   await transaction(async (db) => {

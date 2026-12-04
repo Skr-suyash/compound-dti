@@ -116,7 +116,7 @@ export const useStore = create<StoreState>()((set, get) => {
     set((s) => ({ pending: s.pending + 1 }));
     const task = queue.then(async () => {
       try {
-        const response = await api<{ state?: AppData | null; result: T }>(
+        const response = await api<{ state?: AppData | null; patch?: Partial<AppData>; result: T }>(
           path,
           method,
           method === "GET" ? undefined : input,
@@ -126,6 +126,8 @@ export const useStore = create<StoreState>()((set, get) => {
         if (response.state)
           set({ ...response.state, syncError: null, ready: true });
         else if (response.state === null) set({ ...emptyData(), ready: true });
+        else if (response.patch)
+          set({ ...response.patch, syncError: null, ready: true });
         return response.result ?? null;
       } catch (error) {
         if (error instanceof RequestError && error.status === 401)

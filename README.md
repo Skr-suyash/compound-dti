@@ -27,6 +27,8 @@ To run services separately, use `npm run db:local`, `npm run lens:worker` and `n
 
 Open [http://localhost:3000](http://localhost:3000). The local launcher creates development settings in `.env.local`; keep that file private. Add your own `GROQ_API_KEY` there for hosted content review. Use [.env.example](.env.example) and [BACKEND.md](BACKEND.md) when connecting an existing PostgreSQL server or configuring email delivery.
 
+To move the existing local data to hosted PostgreSQL, use `npm run db:cloud -- backup`, configure the private `CLOUD_DATABASE_URL`, then follow the [cloud migration steps](BACKEND.md#move-all-existing-data-to-hosted-postgresql). The migration verifies every table before switching the app and preserves the original local database. Neon uses a pooled `DATABASE_URL` for the app and `DATABASE_URL_UNPOOLED` for schema commands and backups; both remain in the private environment file.
+
 ## Pitch and recorded demo
 
 The latest [editable pitch deck](artifacts/Compound_Pitch_Bold_Edition.pptx) and [4:51 narrated demo video](artifacts/pitch-video/Compound_Pitch_Demo.mp4) are included in [artifacts](artifacts/README.md). The deck contains 20 main slides and six hidden appendix slides. Research figures are explicitly simulated, and commercial plans remain proposals.

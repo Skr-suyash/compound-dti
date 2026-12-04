@@ -4,6 +4,29 @@ Build a convincing prototype of a content social platform that helps people find
 
 **Scope:** a functional prototype using Next.js API routes, PostgreSQL directly, server-managed sessions, the existing scoring engine, and labelled simulated readers. Zustand caches server responses; it no longer owns shared data. Supabase is excluded. Optional local AI is now connected through Compound Lens; production-scale infrastructure remains deferred. See [BACKEND.md](BACKEND.md) for setup and the implemented API.
 
+## Local session timer - 5 December 2026
+
+- [x] Drive the visible session timer from a monotonic browser clock instead of adding pending seconds to server totals. Keep database acknowledgments out of the displayed elapsed time.
+- [x] Save elapsed seconds locally per account and session, retain them across navigation and refresh, and exclude hidden, unfocused and idle periods. Freeze immediately when pausing or finishing; resume after a failed control request when the session is still active.
+- [x] Keep Neon for shared application data and background session statistics. Preserve the existing heartbeat and receipt endpoints.
+
+**Validation:** Browser sampling advanced from 50 to 77 seconds over 27 seconds with no backward or multi-second jumps, despite a delayed heartbeat returning 500 seconds. Refresh retained the local value; pause froze immediately and resume restarted the clock. Lint and the production build, including TypeScript checking, passed. No automated test suite was added.
+
+## Cloud connection reliability - 5 December 2026
+
+- [x] Use Neon's pooled endpoint for application traffic and retain its direct endpoint for schema commands and backups. Bound initial acquisition, retry one broken connection only before SQL, discard broken rollback connections and return a descriptive 503 for connection unavailability. Recreate cached pools when configuration or pool implementation changes.
+- [x] Batch account state reads, bulk-insert initial feed entries and skip account/feed locks when simply reading an existing finite feed. Preserve locking and the recheck for new or repaired feeds. Keep moderation and finite-pool eligibility unchanged.
+- [x] Return and merge small tracking patches for heartbeat/read events; stop reloading the full catalog while holding mutation locks. Reuse the current transaction for quality-check throttling instead of checking out another connection. Align the client request deadline with the bounded cold-connect path.
+- [x] Verify all 25 state fields against the previous implementation, observe warm snapshots at about 11 seconds before and 3.5 seconds after, and complete eight simultaneous authenticated requests without connection timeouts. Verify heartbeat deduplication, save/unsave and fresh feed creation; observe no remaining lock waiters and remove temporary accounts. Original users/posts remain 21/81. No automated test suite was added.
+
+## Hosted PostgreSQL migration - 4 December 2026
+
+- [x] Add a private full-data backup and a cloud migration command using the existing PostgreSQL driver. Preserve exact numeric/timestamp/binary values, all application tables, applied migration checksums, foreign-key definitions and identity sequences.
+- [x] Refuse nonempty or unsupported destinations, require certificate-verified TLS online, validate every row checksum before committing, retain the local database and switch private environment settings only after verification. Replace cached application pools when the configured URL changes.
+- [x] Take a 38-table backup and rehearse the entire copy into a disposable local database. Verify all 81 posts and other rows, restored foreign-key settings and the next model identity value; remove the disposable database afterward. No automated test suite was added.
+- [x] Use the supplied Neon connection to create a separate `compound_dti` database and migrate all 38 tables. Preserve the original database's existing five tables. Verify the PostgreSQL 18.7-to-17.12 logical copy with UTC-normalized row checksums; retain all 81 posts, 21 users, 112 analyses, media, history, constraints and sequence counters. Keep credentials in the ignored environment file.
+- [x] Restart against Neon and verify actual authenticated application reads, a save visible from an independent database connection, a subsequent app read and unsave. Confirm an app connection in Neon while local PostgreSQL is stopped; remove the temporary account and retain the original 21 users and 81 posts. Update remote startup checks and connection budgets for DNS/TLS/cloud wake-up. TypeScript, lint and production build are checked alongside this change.
+
 ## Full transcript review - 4 December 2026
 
 - [x] Remove the 40-segment/11,000-character sampling path. Send every accepted segment to both applicable review passes in compact source order; keep exact source IDs and quotations. Return an explicit size/context error for oversized inputs instead of substituting an excerpt.

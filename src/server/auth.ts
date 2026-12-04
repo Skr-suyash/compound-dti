@@ -52,9 +52,9 @@ function codeHash(id: string, code: string) {
   return createHmac("sha256", secret()).update(`${id}:${code}`).digest("hex");
 }
 
-export async function rateLimit(key: string, limit: number, seconds: number) {
+export async function rateLimit(key: string, limit: number, seconds: number, db?: Db) {
   const bucket = Math.floor(Date.now() / (seconds * 1000));
-  const { rows } = await database().query<{ hits: number }>(
+  const { rows } = await (db ?? database()).query<{ hits: number }>(
     "INSERT INTO rate_limits(key,bucket,expires_at) VALUES($1,$2,now()+make_interval(secs=>$3)) ON CONFLICT(key,bucket) DO UPDATE SET hits=rate_limits.hits+1 RETURNING hits",
     [key, bucket, seconds],
   );
