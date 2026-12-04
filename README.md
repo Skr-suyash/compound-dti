@@ -1,36 +1,30 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Compound
 
-## Getting Started
+A social platform prototype built around explicit intentions, lasting reader value, and sessions that end. PostgreSQL owns the shared state.
 
-First, run the development server:
+See [BACKEND.md](BACKEND.md) for database setup, authentication, feature coverage, API routes, and configuration. See [TODO.md](TODO.md) for the product roadmap.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Open `/demo` for the private guided walkthrough: choose a session, inspect humor and bait with actual model results, add supplied facts with Creator Coach, recheck, and leave with a real receipt. Run `npm run demo:prepare` before presenting to prepare matching real cached results. These examples never become public feed posts.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Creator Coach is also available in the quality panel of your own flagged/review-held posts. It preserves your supplied facts and sends a changed draft through the actual publication gate. The composer saves unfinished drafts on this device and offers explicit restoration, including uploaded images.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Blank research materials are in [public/demo/research-kit.md](public/demo/research-kit.md). After collecting and labelling fresh examples, use `npm run lens:study -- --input=.local/my-content-study.json`; this does not replace real participant observation or establish universal model accuracy.
+The three implemented differentiators and their validation are logged in [TODO.md](TODO.md#implemented-product-differentiators---26-november-2026). Open `/feed` for session planning and `/session` for your private receipt. Run `npm run db:migrate` when updating an existing local database.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+See [LENS.md](LENS.md) for the trained video-model integration, publication quality gate, creator appeals, diagnostic inference, and judging walkthrough. The latest social-design and quality-gate implementation is logged in [TODO.md](TODO.md#social-design-and-quality-gate---26-november-2026).
 
-## Learn More
+## Run locally
 
-To learn more about Next.js, take a look at the following resources:
+Install Node.js 20.9 or newer and run `npm ci` from the repository root. For the built-in local PostgreSQL setup, run `npm run db:local` in one terminal. Leave it running, then run `npm run db:setup` and `npm run dev` in another terminal.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Open [http://localhost:3000](http://localhost:3000). The local launcher creates development settings in `.env.local`; keep that file private. Add your own `GROQ_API_KEY` there for hosted content review. Use [.env.example](.env.example) and [BACKEND.md](BACKEND.md) when connecting an existing PostgreSQL server or configuring email delivery.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Pitch and recorded demo
 
-## Deploy on Vercel
+The latest [editable pitch deck](artifacts/Compound_Pitch_Bold_Edition.pptx) and [4:51 narrated demo video](artifacts/pitch-video/Compound_Pitch_Demo.mp4) are included in [artifacts](artifacts/README.md). The deck contains 20 main slides and six hidden appendix slides. Research figures are explicitly simulated, and commercial plans remain proposals.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The application source, migrations and demo assets are included. API credentials, local databases, uploaded content, downloaded model weights, session cookies and build caches remain outside version control.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Checks
+
+Run `npm run lint` and `npm run build` before sharing changes. `npm run typecheck` checks TypeScript separately.

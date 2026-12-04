@@ -47,30 +47,47 @@ interface BuildArgs {
  * Builds today's finite feed: discovery slots (Thompson sampling over untested posts,
  * with a boost for new voices) interleaved with ranked posts that have earned reach.
  */
-export function buildFeed({ posts, handle, topics, date, config, seen }: BuildArgs): FeedItem[] {
+export function buildFeed({
+  posts,
+  handle,
+  topics,
+  date,
+  config,
+  seen,
+}: BuildArgs): FeedItem[] {
   const rnd = mulberry32(hashString(`${handle}:${date}`));
   const eligible = posts.filter(
     (p) =>
       p.type !== "spark" &&
       p.status === "screened" &&
+      p.quality?.outcome === "allow" &&
       p.authorHandle !== handle &&
       !seen.has(p.id) &&
-      (p.verdict === "testing" || p.verdict === "valuable" || p.verdict === "insufficient"),
+      (p.verdict === "testing" ||
+        p.verdict === "valuable" ||
+        p.verdict === "insufficient"),
   );
   const inTopics = eligible.filter((p) => topics.includes(p.topic));
-  const pool = inTopics.length >= config.feedSize ? inTopics : eligible;
+  const pool = inTopics;
 
   const postsByAuthor = new Map<string, number>();
-  for (const p of posts) postsByAuthor.set(p.authorHandle, (postsByAuthor.get(p.authorHandle) ?? 0) + 1);
+  for (const p of posts)
+    postsByAuthor.set(
+      p.authorHandle,
+      (postsByAuthor.get(p.authorHandle) ?? 0) + 1,
+    );
 
   const k = Math.round(config.feedSize * config.discoveryShare);
   const discovery = pool
     .filter((p) => p.stage === 0)
     .map((p) => {
-      const post = posteriorFor(p.counts, p.ai.aiQuality);
+      const post = posteriorFor(p.counts, 0.5);
       const newVoice = (postsByAuthor.get(p.authorHandle) ?? 0) < 3 ? 1 : 0;
       const pollBoost = p.media?.kind === "poll" ? 1.25 : 1;
-      return { p, score: betaSample(post.alpha + newVoice, post.beta, rnd) * pollBoost };
+      return {
+        p,
+        score: betaSample(post.alpha + newVoice, post.beta, rnd) * pollBoost,
+      };
     })
     .sort((a, b) => b.score - a.score);
 
@@ -79,9 +96,12 @@ export function buildFeed({ posts, handle, topics, date, config, seen }: BuildAr
   const ranked = pool
     .filter((p) => p.stage >= 1)
     .map((p) => {
-      const post = posteriorFor(p.counts, p.ai.aiQuality);
+      const post = posteriorFor(p.counts, 0.5);
       const ageH = (now - p.createdAt) / 3.6e6;
-      return { p, score: post.mean * Math.exp(-ageH / decay[p.stage]!) + rnd() * 0.05 };
+      return {
+        p,
+        score: post.mean * Math.exp(-ageH / decay[p.stage]!) + rnd() * 0.05,
+      };
     })
     .sort((a, b) => b.score - a.score);
 
@@ -93,7 +113,11 @@ export function buildFeed({ posts, handle, topics, date, config, seen }: BuildAr
     const typeOf = (id: string) => posts.find((q) => q.id === id)?.type;
     const sameKind = picked.filter((x) => {
       const t = typeOf(x.postId);
-      return p.type === "video" ? t === "video" : p.type === "text" || p.type === "link" ? t === "text" || t === "link" : false;
+      return p.type === "video"
+        ? t === "video"
+        : p.type === "text" || p.type === "link"
+          ? t === "text" || t === "link"
+          : false;
     }).length;
     if (p.type === "video" && sameKind >= 3) return false;
     if ((p.type === "text" || p.type === "link") && sameKind >= 4) return false;
@@ -110,7 +134,8 @@ export function buildFeed({ posts, handle, topics, date, config, seen }: BuildAr
   const rest: FeedItem[] = [];
   for (const r of ranked) {
     if (rest.length >= config.feedSize - disc.length) break;
-    if (take(r.p, r.p.stage === 3 ? "canon" : "ranked")) rest.push(picked[picked.length - 1]!);
+    if (take(r.p, r.p.stage === 3 ? "canon" : "ranked"))
+      rest.push(picked[picked.length - 1]!);
   }
   for (const d of discovery) {
     if (disc.length + rest.length >= config.feedSize) break;
@@ -120,7 +145,9 @@ export function buildFeed({ posts, handle, topics, date, config, seen }: BuildAr
   // Spread discovery items evenly through the ranked list.
   const total = disc.length + rest.length;
   const out: FeedItem[] = [];
-  const every = disc.length ? Math.max(2, Math.floor(total / disc.length)) : Infinity;
+  const every = disc.length
+    ? Math.max(2, Math.floor(total / disc.length))
+    : Infinity;
   let di = 0;
   let ri = 0;
   for (let i = 0; i < total; i++) {
@@ -132,17 +159,33 @@ export function buildFeed({ posts, handle, topics, date, config, seen }: BuildAr
 }
 
 /** Today's Sparks: a short, finite strip of vertical micro-lessons (max 5). */
-export function buildSparks({ posts, handle, topics, date, seen }: BuildArgs): string[] {
+export function buildSparks({
+  posts,
+  handle,
+  topics,
+  date,
+  seen,
+}: BuildArgs): string[] {
   const rnd = mulberry32(hashString(`sparks:${handle}:${date}`));
   const sparks = posts.filter(
-    (p) => p.type === "spark" && p.status === "screened" && p.authorHandle !== handle && !seen.has(p.id) && p.verdict !== "junk" && p.verdict !== "stopped",
+    (p) =>
+      p.type === "spark" &&
+      p.status === "screened" &&
+      p.quality?.outcome === "allow" &&
+      p.authorHandle !== handle &&
+      !seen.has(p.id) &&
+      p.verdict !== "junk" &&
+      p.verdict !== "stopped",
   );
   const preferred = sparks.filter((p) => topics.includes(p.topic));
-  const pool = preferred.length >= 4 ? preferred : sparks;
+  const pool = preferred;
   return pool
     .map((p) => {
-      const post = posteriorFor(p.counts, p.ai.aiQuality);
-      return { id: p.id, score: betaSample(post.alpha + (p.stage === 0 ? 1 : 0), post.beta, rnd) };
+      const post = posteriorFor(p.counts, 0.5);
+      return {
+        id: p.id,
+        score: betaSample(post.alpha + (p.stage === 0 ? 1 : 0), post.beta, rnd),
+      };
     })
     .sort((a, b) => b.score - a.score)
     .slice(0, 5)

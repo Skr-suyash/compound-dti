@@ -1,0 +1,335 @@
+1
+00:00:00,483 --> 00:00:04,022
+Imagine opening a social app, finding something worth your time, connecting
+
+2
+00:00:04,042 --> 00:00:05,782
+with people, and leaving satisfied.
+
+3
+00:00:06,344 --> 00:00:08,817
+What if that was the product's definition of success?
+
+4
+00:00:09,383 --> 00:00:13,616
+Meet Compound: a social platform designed around value, intention, and a real
+
+5
+00:00:13,636 --> 00:00:14,112
+ending.
+
+6
+00:00:15,583 --> 00:00:18,804
+Our design question starts with the moment a user loses control of their
+
+7
+00:00:18,824 --> 00:00:22,171
+time. A timer alone cannot change that experience.
+
+8
+00:00:22,737 --> 00:00:26,334
+We redesigned three decisions instead: what you came here for, what earns
+
+9
+00:00:26,354 --> 00:00:28,585
+distribution, and when the experience ends.
+
+10
+00:00:29,151 --> 00:00:31,228
+Those choices shape the entire product.
+
+11
+00:00:32,683 --> 00:00:34,654
+This still feels like a social space.
+
+12
+00:00:35,207 --> 00:00:39,412
+There are people, photos, quick thoughts, polls, replies, and small creative
+
+13
+00:00:39,432 --> 00:00:43,062
+lessons. You can follow creators and join topic Circles.
+
+14
+00:00:43,627 --> 00:00:45,319
+Entertainment belongs here too.
+
+15
+00:00:45,884 --> 00:00:49,510
+The experience gives those interactions a purpose, instead of making the next
+
+16
+00:00:49,530 --> 00:00:50,518
+swipe the purpose.
+
+17
+00:00:51,983 --> 00:00:55,831
+Before browsing, choose whether you want to learn, relax, or connect, and
+
+18
+00:00:55,851 --> 00:00:57,841
+decide how much time you want to spend.
+
+19
+00:00:58,414 --> 00:01:02,073
+Compound builds a finite selection and explains why posts fit that plan.
+
+20
+00:01:02,638 --> 00:01:05,178
+Changing your intention reorders the same daily pool.
+
+21
+00:01:05,744 --> 00:01:08,390
+It does not unlock an endless supply of new content.
+
+22
+00:01:09,883 --> 00:01:14,538
+Now, the quality gate. First, we inspect a deliberately silly joke about a
+
+23
+00:01:14,558 --> 00:01:18,840
+houseplant hiring a manager. It passes this example's check because the joke
+
+24
+00:01:18,860 --> 00:01:23,045
+delivers what it promises. Our definition of worthwhile includes humor,
+
+25
+00:01:23,065 --> 00:01:27,414
+creativity, and enjoyment. It does not require every post to become a
+
+26
+00:01:27,434 --> 00:01:27,959
+lecture.
+
+27
+00:01:29,417 --> 00:01:31,426
+Compare that with this photography post.
+
+28
+00:01:31,989 --> 00:01:35,836
+It promises three useful steps, but withholds all three and demands comments
+
+29
+00:01:35,856 --> 00:01:40,215
+and follows first. Compound Lens flags the attention tactic and points to the
+
+30
+00:01:40,235 --> 00:01:43,808
+actual source text. The interface explains the decision.
+
+31
+00:01:44,373 --> 00:01:48,761
+On a real creator post, a flag holds distribution; unclear cases go to human
+
+32
+00:01:48,781 --> 00:01:49,257
+review.
+
+33
+00:01:50,717 --> 00:01:53,267
+A useful platform should help the creator improve.
+
+34
+00:01:53,829 --> 00:01:57,619
+Creator Coach asks for the missing substance: a clear title and the actual
+
+35
+00:01:57,639 --> 00:02:02,011
+details. Here, the creator supplies three practical photography steps.
+
+36
+00:02:02,577 --> 00:02:05,875
+Optional AI can suggest their order and offer guidance, while the server
+
+37
+00:02:05,895 --> 00:02:09,805
+preserves every supplied fact. It cannot invent the missing method.
+
+38
+00:02:11,283 --> 00:02:13,380
+The before and after make the difference visible.
+
+39
+00:02:13,952 --> 00:02:16,193
+The original trades a promise for engagement.
+
+40
+00:02:16,768 --> 00:02:18,730
+The revision gives the audience the steps.
+
+41
+00:02:19,286 --> 00:02:21,517
+Applying it triggers a separate quality check.
+
+42
+00:02:22,092 --> 00:02:24,787
+In this demonstration, the revised content passes.
+
+43
+00:02:25,352 --> 00:02:28,901
+The coach does not approve its own work; the changed content must go through
+
+44
+00:02:28,921 --> 00:02:29,677
+the gate again.
+
+45
+00:02:31,150 --> 00:02:33,015
+This is backed by a working system.
+
+46
+00:02:33,577 --> 00:02:38,375
+PostgreSQL stores accounts, sessions, posts, feedback, and analysis jobs.
+
+47
+00:02:38,940 --> 00:02:42,084
+Hosted transcript review checks content and source evidence, with a
+
+48
+00:02:42,104 --> 00:02:44,104
+contextual audit for strong findings.
+
+49
+00:02:44,679 --> 00:02:47,856
+Local video analysis reuses trained upstream checkpoints.
+
+50
+00:02:48,431 --> 00:02:52,529
+The system exposes allow, flag, and review outcomes, with creator revision
+
+51
+00:02:52,549 --> 00:02:53,894
+and human review paths.
+
+52
+00:02:55,350 --> 00:02:58,783
+After reading, the question changes from a quick reaction to whether the time
+
+53
+00:02:58,803 --> 00:03:03,409
+felt worthwhile. Readers can give a reason, or say a post simply was not for
+
+54
+00:03:03,429 --> 00:03:05,671
+them. That distinction matters.
+
+55
+00:03:06,227 --> 00:03:09,046
+Personal taste should not become a punishment for creators.
+
+56
+00:03:09,612 --> 00:03:12,987
+Private later reflections can revisit whether the value lasted, without
+
+57
+00:03:13,007 --> 00:03:14,457
+counting one person twice.
+
+58
+00:03:15,917 --> 00:03:18,872
+The social layer gives people reasons to return deliberately.
+
+59
+00:03:19,453 --> 00:03:23,455
+Circles organize shared interests, profiles make creators discoverable, and
+
+60
+00:03:23,475 --> 00:03:25,360
+replies allow a real conversation.
+
+61
+00:03:25,925 --> 00:03:28,938
+Saved posts become a collection you can revisit by choice.
+
+62
+00:03:29,503 --> 00:03:32,676
+These features support connection and memory, while the session clock
+
+63
+00:03:32,696 --> 00:03:34,407
+continues to make your time visible.
+
+64
+00:03:35,883 --> 00:03:38,559
+Respect for attention also means respecting effort.
+
+65
+00:03:39,131 --> 00:03:41,401
+An unfinished draft is saved on the device.
+
+66
+00:03:41,966 --> 00:03:45,596
+After a reload, the creator explicitly chooses whether to restore it.
+
+67
+00:03:46,162 --> 00:03:50,222
+Text, images, and captions can survive an interruption, so stepping away does
+
+68
+00:03:50,242 --> 00:03:51,499
+not mean starting over.
+
+69
+00:03:52,983 --> 00:03:55,909
+Here is the interaction that expresses the central idea.
+
+70
+00:03:56,481 --> 00:03:59,031
+Choose Done for now, even with posts left unread.
+
+71
+00:03:59,606 --> 00:04:03,121
+Compound offers a takeaway and a private receipt of the actual session.
+
+72
+00:04:03,686 --> 00:04:05,667
+There is no requirement to finish the feed.
+
+73
+00:04:06,242 --> 00:04:09,689
+A useful moment can be complete when the person decides it is complete.
+
+74
+00:04:11,183 --> 00:04:13,859
+The prototype makes our design hypothesis tangible.
+
+75
+00:04:14,431 --> 00:04:18,143
+The next step is to observe five students completing these tasks, then assess
+
+76
+00:04:18,163 --> 00:04:21,051
+fresh content with labels assigned before model predictions.
+
+77
+00:04:21,616 --> 00:04:23,867
+Those studies are prepared, not completed.
+
+78
+00:04:24,433 --> 00:04:28,796
+The recorded examples illustrate behavior, not universal detection accuracy.
+
+79
+00:04:29,390 --> 00:04:32,557
+Earlier real analyses are labelled whenever the app reuses them.
+
+80
+00:04:34,050 --> 00:04:37,531
+Compound brings the idea together: choose your purpose, give useful and
+
+81
+00:04:37,551 --> 00:04:41,138
+enjoyable content a chance, help creators deliver, and leave on your own
+
+82
+00:04:41,158 --> 00:04:45,350
+terms. Our ambition is a social platform where success is a session you are
+
+83
+00:04:45,370 --> 00:04:48,103
+glad you had. Content that compounds.
+
+84
+00:04:48,669 --> 00:04:49,917
+Time that stays yours.

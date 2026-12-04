@@ -1,220 +1,316 @@
 "use client";
 
-import { ArrowUpRight, Search, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  Bookmark,
+  BookmarkCheck,
+  Search,
+  X,
+  Quote,
+  FileText,
+  Play,
+  ArrowLeft,
+  ArrowRight,
+} from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { MiniLadder } from "@/components/domain";
-import { PostThumb, SparkThumb } from "@/components/media";
-import { Avatar, Chip, Eyebrow, PageHeader } from "@/components/ui";
-import { posteriorFor } from "@/lib/scoring";
+import { useState } from "react";
+import { PostMedia, SparkThumb } from "@/components/media";
+import { Avatar } from "@/components/ui";
+import { QualityBadge } from "@/components/quality-review";
+import { captionFor } from "@/components/social";
 import { TOPICS, topicName } from "@/lib/seed";
 import { authorFor, useStore } from "@/lib/store";
 import type { Post, TopicId } from "@/lib/types";
-import { cn, excerpt, pct } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
-function CanonCard({ post }: { post: Post }) {
-  const user = useStore((s) => s.user);
-  const author = authorFor(post.authorHandle, user);
-  const p = posteriorFor(post.counts, post.ai.aiQuality);
+const FORMATS = [
+  ["all", "A little of everything"],
+  ["note", "Conversations"],
+  ["image", "In pictures"],
+  ["read", "Longer thoughts"],
+  ["watch", "Watch by choice"],
+] as const;
+type Format = (typeof FORMATS)[number][0];
+
+function DiscoveryCard({ post }: { post: Post }) {
+  const user = useStore((s) => s.user),
+    saved = useStore((s) => s.saved.includes(post.id));
+  const a = authorFor(post.authorHandle, user);
+  const visual = ["image", "youtube", "spark"].includes(post.media?.kind ?? "");
+  const destination =
+    post.type === "spark" ? `/sparks/${post.id}` : `/p/${post.id}`;
   return (
-    <Link
-      href={`/p/${post.id}`}
-      className="group relative flex w-[300px] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-3xl bg-ink p-6 text-paper transition-transform hover:-translate-y-1 md:w-[340px]"
-    >
-      <div>
-        <div className="flex items-center justify-between">
-          <span className="eyebrow text-paper/50">{topicName(post.topic)}</span>
-          <span className="rounded-full bg-[#3CC7A4] px-2 py-0.5 font-mono text-[10px] tracking-widest text-ink uppercase">Canon</span>
+    <article className="social-card flex h-full min-w-0 flex-col overflow-hidden rounded-[24px] border border-line bg-card">
+      <Link
+        href={destination}
+        className={cn(
+          "group relative block overflow-hidden",
+          !visual && "m-3 mb-0 rounded-2xl bg-paper p-5",
+          post.type === "note" && "bg-value-soft/45",
+        )}
+      >
+        {visual ? (
+          <div className="aspect-[4/3] overflow-hidden [&>div]:h-full [&>div]:max-h-none [&>div]:rounded-none [&>div]:border-0 [&_img]:h-full [&_img]:w-full [&_img]:object-cover">
+            {post.media?.kind === "spark" ? (
+              <SparkThumb post={post} />
+            ) : (
+              <PostMedia post={post} variant="card" />
+            )}
+          </div>
+        ) : post.type === "note" ? (
+          <>
+            <Quote className="mb-5 h-6 w-6 text-value/45" strokeWidth={1.5} />
+            <p className="line-clamp-5 min-h-28 text-[17px] leading-[1.65] tracking-[-.015em] text-ink">
+              {post.body}
+            </p>
+            <span className="mt-5 inline-flex items-center gap-1 text-[10px] font-medium text-value">
+              A conversation starter <ArrowUpRight className="h-3 w-3" />
+            </span>
+          </>
+        ) : (
+          <>
+            <FileText
+              className="mb-5 h-6 w-6 text-value/60"
+              strokeWidth={1.5}
+            />
+            <h2 className="min-h-16 font-display text-[23px] leading-[1.2] font-semibold tracking-tight text-ink">
+              {post.title}
+            </h2>
+            <p className="mt-3 line-clamp-3 text-[12px] leading-relaxed text-body">
+              {captionFor(post)}
+            </p>
+            <span className="mt-5 block text-[10px] text-value">
+              About {post.readMinutes} min · open when you choose
+            </span>
+          </>
+        )}
+        {(post.type === "video" || post.type === "spark") && (
+          <span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-ink/85 px-3 py-1.5 text-[10px] text-paper">
+            <Play className="h-3 w-3" /> Manual play
+          </span>
+        )}
+      </Link>
+      {visual && (
+        <Link
+          href={destination}
+          className="px-5 pt-4 font-display text-[19px] leading-snug font-semibold tracking-tight text-ink"
+        >
+          {post.title}
+        </Link>
+      )}
+      <div className="flex-1" />
+      <div className="flex items-center gap-2.5 px-4 pt-4 pb-3">
+        <Link href={`/u/${a.handle}`}>
+          <Avatar
+            name={a.name}
+            tone={a.tone}
+            size={32}
+            src={
+              post.isSeed && a.handle === "nisha.design"
+                ? "/demo/nisha-portrait.webp"
+                : undefined
+            }
+          />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <Link
+            href={`/u/${a.handle}`}
+            className="block truncate text-[11px] font-semibold text-ink"
+          >
+            {a.name}
+          </Link>
+          <p className="mt-0.5 text-[10px] text-muted">
+            {topicName(post.topic)}
+          </p>
         </div>
-        <p className="mt-6 font-serif text-[25px] leading-[1.15] font-medium">{post.title}</p>
+        <button
+          onClick={() => void useStore.getState().toggleSave(post.id)}
+          aria-label={saved ? `Unsave ${post.title}` : `Save ${post.title}`}
+          className="rounded-full p-2 text-muted hover:bg-paper-2"
+        >
+          {saved ? (
+            <BookmarkCheck className="h-4 w-4 text-value" />
+          ) : (
+            <Bookmark className="h-4 w-4" />
+          )}
+        </button>
       </div>
-      <div className="mt-10 flex items-center justify-between border-t border-paper/15 pt-4">
-        <span className="flex items-center gap-2 text-[13px] text-paper/70">
-          <Avatar name={author.name} tone={author.tone} size={22} /> {author.name}
-        </span>
-        <span className="font-mono text-[11.5px] text-[#3CC7A4]">{pct(p.worthPct)} worth it</span>
+      <div className="flex items-center justify-between border-t border-line px-4 py-2.5">
+        <QualityBadge post={post} />
+        <Link href={destination} className="text-[10px] text-muted">
+          Take a look <ArrowUpRight className="ml-0.5 inline h-3 w-3" />
+        </Link>
       </div>
-      <div className="pointer-events-none absolute -right-14 -bottom-14 h-40 w-40 rounded-full border border-paper/10 transition-transform duration-500 group-hover:scale-110" />
-    </Link>
+    </article>
   );
 }
 
-function ListRow({ post }: { post: Post }) {
-  const user = useStore((s) => s.user);
-  const author = authorFor(post.authorHandle, user);
-  const p = posteriorFor(post.counts, post.ai.aiQuality);
+function BrowseResults({ posts }: { posts: Post[] }) {
+  const [page, setPage] = useState(0);
+  const pages = Math.ceil(posts.length / 12);
+  const currentPage = Math.min(page, Math.max(0, pages - 1));
+  function changePage(next: number) {
+    setPage(next);
+    document
+      .getElementById("browse-results")
+      ?.scrollIntoView({ block: "start" });
+  }
   return (
-    <Link href={`/p/${post.id}`} className="group flex flex-col gap-3 overflow-hidden rounded-3xl border border-line bg-card p-6 transition-all hover:-translate-y-0.5 hover:border-line-2">
-      <div className="-mx-6 -mt-6 mb-2 aspect-[16/9]">
-        <PostThumb post={post} bare />
+    <section id="browse-results" className="mt-7 scroll-mt-28">
+      <p aria-live="polite" className="mb-4 text-[11px] text-muted">
+        {posts.length} posts · newest first · no watch-time ranking
+      </p>
+      <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {posts.slice(currentPage * 12, (currentPage + 1) * 12).map((post) => (
+          <DiscoveryCard key={post.id} post={post} />
+        ))}
       </div>
-      <div className="flex items-center justify-between">
-        <span className="eyebrow text-muted">{topicName(post.topic)}</span>
-        {post.stage === 0 ? (
-          <Chip tone="ochre">New voice</Chip>
-        ) : (
-          <span className="flex items-center gap-2 font-mono text-[10.5px] text-muted uppercase">
-            <MiniLadder stage={post.stage} /> Stage {post.stage}
+      {!posts.length && (
+        <div className="rounded-3xl border border-dashed border-line-2 px-6 py-14 text-center">
+          <Search
+            className="mx-auto mb-4 h-7 w-7 text-value"
+            strokeWidth={1.5}
+          />
+          <h2 className="font-display text-xl font-medium text-ink">
+            A different direction, perhaps?
+          </h2>
+          <p className="mt-2 text-[13px] text-muted">
+            Try another topic, format, or a simpler search.
+          </p>
+        </div>
+      )}
+      {pages > 1 && (
+        <nav
+          aria-label="Explore pages"
+          className="mt-7 flex items-center justify-center gap-5"
+        >
+          <button
+            disabled={currentPage === 0}
+            onClick={() => changePage(currentPage - 1)}
+            aria-label="Previous page"
+            className="rounded-full border border-line-2 bg-card p-2.5 text-ink disabled:opacity-30"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <span className="text-[12px] text-muted">
+            {currentPage + 1} of {pages}
           </span>
-        )}
-      </div>
-      <p className="font-serif text-[21px] leading-snug font-medium text-ink decoration-value underline-offset-4 group-hover:underline">{post.title}</p>
-      <p className="line-clamp-2 text-[13.5px] leading-relaxed text-body">{excerpt(post.body, 150)}</p>
-      <div className="mt-auto flex items-center justify-between pt-3">
-        <span className="flex items-center gap-2 text-[12.5px] text-body">
-          <Avatar name={author.name} tone={author.tone} size={20} /> {author.name}
-        </span>
-        <span className="font-mono text-[11px] text-muted">{p.n ? `${pct(p.worthPct)} of ${p.n}` : "Awaiting ratings"}</span>
-      </div>
-    </Link>
+          <button
+            disabled={currentPage + 1 === pages}
+            onClick={() => changePage(currentPage + 1)}
+            aria-label="Next page"
+            className="rounded-full border border-line-2 bg-card p-2.5 text-ink disabled:opacity-30"
+          >
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </nav>
+      )}
+      <p className="mt-8 text-center text-[11px] text-muted">
+        Curiosity has its own pace. There’s no need to catch up.
+      </p>
+    </section>
   );
 }
 
 export default function ExplorePage() {
   const posts = useStore((s) => s.posts);
-  const [q, setQ] = useState("");
-  const [topic, setTopic] = useState<TopicId | "all">("all");
-
-  const visible = useMemo(
-    () =>
-      posts.filter(
-        (p) =>
-          p.status === "screened" &&
-          p.verdict !== "junk" &&
-          p.verdict !== "stopped" &&
-          (topic === "all" || p.topic === topic) &&
-          (!q.trim() || `${p.title} ${p.body}`.toLowerCase().includes(q.trim().toLowerCase())),
-      ),
-    [posts, q, topic],
-  );
-  const score = (p: Post) => posteriorFor(p.counts, p.ai.aiQuality).mean;
-  const canon = visible.filter((p) => p.stage === 3 && p.type !== "spark").sort((a, b) => score(b) - score(a));
-  const sparks = visible.filter((p) => p.type === "spark").sort((a, b) => score(b) - score(a));
-  const videos = visible.filter((p) => p.type === "video").sort((a, b) => b.stage - a.stage || score(b) - score(a));
-  const climbing = visible.filter((p) => p.type !== "spark" && p.type !== "video" && (p.stage === 1 || p.stage === 2)).sort((a, b) => b.stage - a.stage || score(b) - score(a));
-  const fresh = visible.filter((p) => p.type !== "spark" && p.type !== "video" && p.stage === 0).sort((a, b) => b.createdAt - a.createdAt);
-  const searching = q.trim().length > 0;
-
+  const [q, setQ] = useState(""),
+    [topic, setTopic] = useState<TopicId | "all">("all"),
+    [format, setFormat] = useState<Format>("all");
+  const visible = posts
+    .filter(
+      (p) =>
+        p.status === "screened" &&
+        p.quality?.outcome === "allow" &&
+        p.verdict !== "junk" &&
+        p.verdict !== "stopped" &&
+        (topic === "all" || p.topic === topic) &&
+        (format === "all" ||
+          (format === "read"
+            ? ["text", "link"].includes(p.type)
+            : format === "watch"
+              ? ["video", "spark"].includes(p.type)
+              : p.type === format)) &&
+        (!q.trim() ||
+          `${p.title} ${p.body}`
+            .toLowerCase()
+            .includes(q.trim().toLowerCase())),
+    )
+    .sort((a, b) => b.createdAt - a.createdAt);
   return (
-    <div className="mx-auto max-w-[1180px] px-5 py-10 md:px-10 lg:py-14">
-      <PageHeader
-        eyebrow="Explore"
-        title={
-          <>
-            Browse on purpose, <span className="font-serif font-normal italic">not by accident.</span>
-          </>
-        }
-        sub="Search and topic shelves for when you're looking for something specific. Explore doesn't count against your daily feed."
-      />
-
+    <div className="mx-auto max-w-[1120px] px-4 py-7 sm:px-8 sm:py-9">
+      <header className="mb-6">
+        <p className="mb-2 text-[11px] font-medium text-value">
+          A deliberate detour
+        </p>
+        <h1 className="font-display text-[32px] font-semibold tracking-[-.045em] text-ink sm:text-[40px]">
+          Follow your curiosity<span className="text-value">.</span>
+        </h1>
+        <p className="mt-2 text-[13px] leading-relaxed text-body">
+          Find a new perspective, a creative spark, or someone who sees it
+          differently.
+        </p>
+      </header>
       <div className="relative">
-        <Search className="pointer-events-none absolute top-1/2 left-5 h-5 w-5 -translate-y-1/2 text-muted" />
+        <Search className="pointer-events-none absolute top-1/2 left-4 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
         <input
+          aria-label="Search posts"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search posts — try “dynamic programming” or “budget”"
-          className="h-14 w-full rounded-2xl border border-line-2 bg-card pr-12 pl-14 text-[16px] text-ink outline-none placeholder:text-muted/70 focus:border-ink"
+          placeholder="What are you curious about?"
+          className="h-12 w-full rounded-2xl border border-line-2 bg-card pr-12 pl-12 text-[14px] text-ink outline-none placeholder:text-muted focus:border-value"
         />
         {q && (
-          <button onClick={() => setQ("")} className="absolute top-1/2 right-4 -translate-y-1/2 rounded-lg p-1 text-muted hover:text-ink" aria-label="Clear">
+          <button
+            onClick={() => setQ("")}
+            className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full p-2 text-muted"
+            aria-label="Clear search"
+          >
             <X className="h-4 w-4" />
           </button>
         )}
       </div>
-
-      <div className="no-scrollbar mt-5 flex gap-1.5 overflow-x-auto">
-        {[{ id: "all" as const, name: "All topics" }, ...TOPICS].map((t) => (
+      <div
+        aria-label="Topics"
+        className="no-scrollbar mt-4 flex gap-2 overflow-x-auto pb-1"
+      >
+        {[{ id: "all" as const, name: "All interests" }, ...TOPICS].map((t) => (
           <button
             key={t.id}
             onClick={() => setTopic(t.id)}
+            aria-pressed={topic === t.id}
             className={cn(
-              "h-9 shrink-0 rounded-full border px-4 text-[13.5px] transition-colors",
-              topic === t.id ? "border-ink bg-ink text-paper" : "border-line text-body hover:border-line-2 hover:text-ink",
+              "shrink-0 rounded-full border px-3.5 py-2 text-[12px] transition-colors",
+              topic === t.id
+                ? "border-ink bg-ink text-paper"
+                : "border-line bg-card text-body hover:border-value",
             )}
           >
             {t.name}
           </button>
         ))}
       </div>
-
-      {searching ? (
-        <section className="mt-12">
-          <Eyebrow className="mb-5">
-            {visible.length} result{visible.length === 1 ? "" : "s"} for “{q}”
-          </Eyebrow>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {visible.map((p) => (
-              <ListRow key={p.id} post={p} />
-            ))}
-          </div>
-          {visible.length === 0 && <p className="mt-6 text-body">Nothing matches yet. Maybe you should write it?</p>}
-        </section>
-      ) : (
-        <>
-          {canon.length > 0 && (
-            <section className="mt-14">
-              <div className="mb-6 flex items-end justify-between">
-                <div>
-                  <h2 className="font-display text-[28px] font-semibold tracking-tight text-ink">The Canon</h2>
-                  <p className="mt-1 text-[14px] text-body">Posts that climbed every rung. Still worth your time months later.</p>
-                </div>
-                <ArrowUpRight className="h-5 w-5 text-muted" />
-              </div>
-              <div className="no-scrollbar -mx-5 flex snap-x gap-4 overflow-x-auto px-5 pb-2 md:-mx-10 md:px-10">
-                {canon.map((p) => (
-                  <CanonCard key={p.id} post={p} />
-                ))}
-              </div>
-            </section>
-          )}
-          {sparks.length > 0 && (
-            <section className="mt-16">
-              <h2 className="font-display text-[28px] font-semibold tracking-tight text-ink">Sparks</h2>
-              <p className="mt-1 mb-6 text-[14px] text-body">Lessons under a minute. Tap one to watch.</p>
-              <div className="no-scrollbar -mx-5 flex gap-3 overflow-x-auto px-5 pb-2 md:-mx-10 md:px-10">
-                {sparks.map((p) => (
-                  <Link key={p.id} href={`/sparks/${p.id}`} className="w-[150px] shrink-0 transition-transform hover:-translate-y-1">
-                    <SparkThumb post={p} />
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-          {videos.length > 0 && (
-            <section className="mt-16">
-              <h2 className="font-display text-[28px] font-semibold tracking-tight text-ink">Worth watching</h2>
-              <p className="mt-1 mb-6 text-[14px] text-body">Videos shared by creators, each with their take on why it&apos;s worth your time.</p>
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {videos.map((p) => (
-                  <ListRow key={p.id} post={p} />
-                ))}
-              </div>
-            </section>
-          )}
-          {climbing.length > 0 && (
-            <section className="mt-16">
-              <h2 className="font-display text-[28px] font-semibold tracking-tight text-ink">Climbing now</h2>
-              <p className="mt-1 mb-6 text-[14px] text-body">Readers are confident these are worth it. They&apos;re earning wider reach.</p>
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {climbing.map((p) => (
-                  <ListRow key={p.id} post={p} />
-                ))}
-              </div>
-            </section>
-          )}
-          {fresh.length > 0 && (
-            <section className="mt-16">
-              <h2 className="font-display text-[28px] font-semibold tracking-tight text-ink">New voices</h2>
-              <p className="mt-1 mb-6 text-[14px] text-body">Fresh posts still finding their first audience.</p>
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {fresh.map((p) => (
-                  <ListRow key={p.id} post={p} />
-                ))}
-              </div>
-            </section>
-          )}
-        </>
-      )}
+      <div
+        aria-label="Content formats"
+        className="no-scrollbar mt-4 flex gap-5 overflow-x-auto border-b border-line"
+      >
+        {FORMATS.map(([id, label]) => (
+          <button
+            key={id}
+            onClick={() => setFormat(id)}
+            aria-pressed={format === id}
+            className={cn(
+              "shrink-0 border-b-2 py-3 text-[11px]",
+              format === id
+                ? "border-value font-medium text-ink"
+                : "border-transparent text-muted",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <BrowseResults key={`${q}:${topic}:${format}`} posts={visible} />
     </div>
   );
 }

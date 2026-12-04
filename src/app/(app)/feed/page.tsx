@@ -1,429 +1,398 @@
 "use client";
 
-import { ArrowRight, BarChart3, Bookmark, BookmarkCheck, Compass, FileText, HeartPulse, ImagePlus, MessageCircle, Plus, Share2, Sprout, Video, Zap } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  FileText,
+  Bookmark,
+  BookmarkCheck,
+  MessageCircle,
+  Plus,
+  Leaf,
+  ShieldCheck,
+  Smile,
+  CircleDot,
+} from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { MiniLadder, ProgressRing } from "@/components/domain";
-import { PostMedia, SPARK_THEMES, sparkBackground } from "@/components/media";
-import { ArticleCard, CirclesRail, PeopleToFollow, PollView, QuickRate, SocialProof, TopReply, captionFor } from "@/components/social";
-import { toast } from "@/components/toast";
-import { Avatar, Button, Chip } from "@/components/ui";
+import { useState } from "react";
+import { QualityBadge } from "@/components/quality-review";
+import { PostMedia, SparkThumb } from "@/components/media";
+import {
+  PeopleToFollow,
+  CirclesRail,
+  PollView,
+  QuickRate,
+  TopReply,
+  captionFor,
+} from "@/components/social";
+import { Avatar } from "@/components/ui";
 import { topicName } from "@/lib/seed";
 import { authorFor, useStore } from "@/lib/store";
 import type { FeedItem, Post } from "@/lib/types";
-import { cn, pct, timeAgo } from "@/lib/utils";
+import { cn, timeAgo } from "@/lib/utils";
+import {
+  SessionPlanner,
+  FinishSessionButton,
+  ReceiptCard,
+} from "@/components/intentional-session";
+import { LaterReflections } from "@/components/value-reflection";
 
-/* ------------------------------ Feed card ------------------------------ */
-
-function FeedCard({ index, total, item, post }: { index?: number; total?: number; item?: FeedItem; post: Post }) {
+function FeedCard({ post, item }: { post: Post; item?: FeedItem }) {
   const user = useStore((s) => s.user);
-  const rating = useStore((s) => s.myRatings[post.id]);
-  const skipped = useStore((s) => s.reads[post.id]?.skipped);
   const saved = useStore((s) => s.saved.includes(post.id));
-  const following = useStore((s) => s.following.includes(post.authorHandle));
-  const { toggleSave, toggleFollow } = useStore.getState();
+  const planItem = useStore((s) =>
+    s.session?.plan.find((i) => i.postId === post.id),
+  );
   const author = authorFor(post.authorHandle, user);
-  const done = rating !== undefined || skipped;
-  const isArticle = post.type === "text" || post.type === "link";
-  const own = post.authorHandle === user?.handle;
-
+  const destination =
+    post.type === "spark" ? `/sparks/${post.id}` : `/p/${post.id}`;
+  const visual = ["image", "youtube", "spark"].includes(post.media?.kind ?? "");
   return (
-    <motion.li initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index ?? 0, 6) * 0.04, duration: 0.3 }}>
-      <article className={cn("rounded-[24px] border border-line bg-card transition-shadow duration-200 hover:shadow-[0_18px_40px_-30px_rgba(15,27,42,0.4)]", done && "opacity-80 hover:opacity-100")}>
-        {/* header */}
-        <header className="flex items-start gap-3 px-5 pt-5 sm:px-6">
-          <Link href={`/u/${author.handle}`} className="shrink-0">
-            <Avatar name={author.name} tone={author.tone} size={44} />
+    <motion.li
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+      className="min-w-0"
+    >
+      <article
+        data-feed-post={post.id}
+        className="social-card overflow-hidden rounded-[22px] border border-line bg-card sm:rounded-[26px]"
+      >
+        <header className="flex items-center gap-3 px-4 py-4 sm:px-5">
+          <Link
+            href={`/u/${author.handle}`}
+            aria-label={`${author.name}'s profile`}
+          >
+            <Avatar
+              name={author.name}
+              tone={author.tone}
+              size={42}
+              src={
+                post.isSeed && author.handle === "nisha.design"
+                  ? "/demo/nisha-portrait.webp"
+                  : undefined
+              }
+            />
           </Link>
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <Link href={`/u/${author.handle}`} className="text-[15px] font-semibold text-ink hover:underline">
-                {author.name}
-              </Link>
-              {!following && !own && (
-                <button
-                  onClick={() => {
-                    toggleFollow(post.authorHandle);
-                    toast({ title: `Following ${author.name}`, tone: "ink" });
-                  }}
-                  className="text-[13px] font-semibold text-value hover:underline"
-                >
-                  · Follow
-                </button>
-              )}
-            </div>
-            <p className="text-[12.5px] text-muted">
-              @{author.handle} · {timeAgo(post.createdAt)} · {topicName(post.topic)}
+            <Link
+              href={`/u/${author.handle}`}
+              className="block truncate text-[13px] font-semibold text-ink hover:underline"
+            >
+              {author.name}
+            </Link>
+            <p className="mt-0.5 text-[11px] text-muted">
+              {topicName(post.topic)} <span className="px-1 opacity-60">·</span>{" "}
+              {timeAgo(post.createdAt)}
             </p>
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
-            {item?.slot === "discovery" ? (
-              <Chip tone="ochre">New voice</Chip>
-            ) : item?.slot === "canon" ? (
-              <Chip tone="ink">Canon</Chip>
-            ) : post.stage > 0 ? (
-              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.08em] text-muted uppercase">
-                <MiniLadder stage={post.stage} /> Stage {post.stage}
-              </span>
-            ) : null}
-            {index !== undefined && total && (
-              <span className={cn("font-mono text-[10.5px]", done ? "text-value" : "text-muted")}>
-                {String(index + 1).padStart(2, "0")}/{total}
-              </span>
+          <QualityBadge post={post} />
+        </header>
+        {visual ? (
+          <>
+            <Link
+              href={destination}
+              className="relative mx-3 block overflow-hidden rounded-[18px] bg-paper-2 sm:mx-4"
+            >
+              {post.media?.kind === "spark" ? (
+                <div className="mx-auto aspect-[4/3] max-h-[360px]">
+                  <SparkThumb post={post} />
+                  <span className="absolute bottom-4 left-4 rounded-full bg-ink/85 px-3 py-1.5 text-[10px] text-paper">
+                    Open Spark · manual play
+                  </span>
+                </div>
+              ) : (
+                <PostMedia post={post} variant="card" />
+              )}
+            </Link>
+            <div className="px-4 pt-4 sm:px-5">
+              <Link
+                href={destination}
+                className="font-display text-[20px] leading-snug font-semibold tracking-[-.025em] text-ink"
+              >
+                {post.title}
+              </Link>
+              <p className="mt-2 text-[13px] leading-[1.7] text-body">
+                {captionFor(post)}
+              </p>
+            </div>
+          </>
+        ) : post.type === "note" ? (
+          <div className="px-4 pb-1 sm:px-5">
+            <Link
+              href={destination}
+              className="block whitespace-pre-line text-[17px] leading-[1.7] tracking-[-.015em] text-ink sm:text-[18px]"
+            >
+              {post.body}
+            </Link>
+            {post.media?.kind === "poll" && (
+              <div className="mt-4">
+                <PollView post={post} />
+              </div>
             )}
           </div>
-        </header>
-
-        {/* body */}
-        <div className="px-5 pt-3 sm:px-6">
-          {post.type === "note" ? (
-            <Link href={`/p/${post.id}`} className="block">
-              <p className="text-[16px] leading-[1.6] whitespace-pre-line text-ink-2">{post.body}</p>
-            </Link>
-          ) : isArticle ? (
-            <p className="text-[15px] leading-[1.6] text-ink-2">{captionFor(post)}</p>
-          ) : (
-            <Link href={`/p/${post.id}`} className="block">
-              <p className="text-[16px] leading-snug font-semibold text-ink">{post.title}</p>
-              {post.type !== "image" && <p className="mt-1 line-clamp-2 text-[14.5px] leading-relaxed text-body">{captionFor(post)}</p>}
-            </Link>
-          )}
-          {post.media?.kind === "poll" && (
-            <div className="mt-4">
-              <PollView post={post} />
+        ) : (
+          <Link
+            href={destination}
+            className="mx-4 flex items-start gap-3.5 rounded-2xl bg-paper p-4 sm:mx-5"
+          >
+            <span className="mt-0.5 rounded-xl bg-value-soft p-2.5">
+              <FileText className="h-5 w-5 text-value" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-display text-[19px] leading-snug font-semibold tracking-tight text-ink">
+                {post.title}
+              </p>
+              <p className="mt-2 line-clamp-2 text-[12px] leading-relaxed text-body">
+                {captionFor(post)}
+              </p>
+              <p className="mt-3 text-[11px] text-value">
+                A longer thought · about {post.readMinutes} min{" "}
+                <ArrowUpRight className="ml-1 inline h-3 w-3" />
+              </p>
             </div>
-          )}
-          {(post.media?.kind === "youtube" || post.media?.kind === "image") && (
-            <Link href={`/p/${post.id}`} className="mt-4 block">
-              <PostMedia post={post} variant="card" />
-            </Link>
-          )}
-          {isArticle && (
-            <div className="mt-4">
-              <ArticleCard post={post} />
-            </div>
-          )}
-        </div>
-
-        {/* social proof */}
-        <div className="px-5 pt-4 sm:px-6">
-          <SocialProof post={post} discovery={item?.slot === "discovery"} />
-        </div>
-
-        {/* actions */}
-        <footer className="mt-3 flex items-center gap-0.5 border-t border-line px-2 py-1.5 sm:px-3">
-          <QuickRate post={post} />
-          <Link href={`/p/${post.id}#replies`} className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] text-body hover:bg-paper-2 hover:text-ink">
-            <MessageCircle className="h-4 w-4" /> {post.replies.length || "Reply"}
           </Link>
-          <button
-            onClick={() => {
-              toggleSave(post.id);
-              toast({ title: saved ? "Removed from saved" : "Saved for later", tone: "ink" });
-            }}
-            className={cn("inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] hover:bg-paper-2", saved ? "text-value" : "text-body hover:text-ink")}
-            aria-label="Save"
+        )}
+        <footer className="mx-4 mt-4 flex flex-wrap items-center gap-0.5 border-t border-line py-2 sm:mx-5">
+          <Link
+            href={`${destination}${post.type === "spark" ? "" : "#replies"}`}
+            className="inline-flex items-center gap-1.5 rounded-full px-2 py-2 text-[12px] text-body hover:bg-paper-2"
           >
-            {saved ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
-          </button>
+            <MessageCircle className="h-[17px] w-[17px]" strokeWidth={1.7} />{" "}
+            {post.replies.length
+              ? `${post.replies.length} ${post.replies.length === 1 ? "reply" : "replies"}`
+              : "Reply"}
+          </Link>
+          <QuickRate post={post} />
           <button
-            onClick={() => {
-              void navigator.clipboard?.writeText(`${window.location.origin}/p/${post.id}`);
-              toast({ title: "Link copied", tone: "ink" });
-            }}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] text-body hover:bg-paper-2 hover:text-ink"
-            aria-label="Share"
+            onClick={() => void useStore.getState().toggleSave(post.id)}
+            className="ml-auto rounded-full p-2 text-muted hover:bg-paper-2"
+            aria-label={saved ? "Unsave post" : "Save post"}
           >
-            <Share2 className="h-4 w-4" />
+            {saved ? (
+              <BookmarkCheck className="h-[18px] w-[18px] text-value" />
+            ) : (
+              <Bookmark className="h-[18px] w-[18px]" strokeWidth={1.7} />
+            )}
           </button>
-          {skipped && rating === undefined && <span className="ml-auto pr-3 text-[12px] text-muted">Skipped</span>}
         </footer>
-
-        <TopReply post={post} />
+        {post.replies.length > 0 && <TopReply post={post} />}
+        <details className="border-t border-line/75 px-5 py-2.5">
+          <summary className="w-fit cursor-pointer text-[10px] text-muted">
+            Why this is in your space
+          </summary>
+          <p className="mt-2 pb-1 text-[11px] leading-relaxed text-body">
+            {planItem
+              ? planItem.reasons.join(" ")
+              : item
+                ? "From your finite, topic-matched daily preview. Choose a session to shape its order."
+                : "From people you explicitly follow, in chronological order."}
+          </p>
+        </details>
       </article>
     </motion.li>
   );
 }
 
-/* ------------------------------ Stories row ------------------------------ */
-
-function SparkStories({ ids }: { ids: string[] }) {
-  const posts = useStore((s) => s.posts);
-  const watched = useStore((s) => s.watched);
-  const user = useStore((s) => s.user);
-  const sparks = ids.map((id) => posts.find((p) => p.id === id)).filter((p): p is Post => !!p);
+function SocialRail() {
   return (
-    <div className="no-scrollbar -mx-5 flex gap-4 overflow-x-auto px-5 py-1 md:mx-0 md:px-0">
-      <Link href="/create?kind=spark" className="flex w-[72px] shrink-0 flex-col items-center gap-1.5">
-        <span className="relative flex h-[68px] w-[68px] items-center justify-center rounded-full border-2 border-dashed border-line-2 bg-card">
-          {user && <Avatar name={user.name} tone="value" size={56} />}
-          <span className="absolute -right-0.5 -bottom-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-paper bg-ink text-paper">
-            <Plus className="h-3.5 w-3.5" strokeWidth={3} />
+    <aside className="hidden xl:block">
+      <div className="sticky top-20 space-y-7">
+        <section className="session-orbit relative overflow-hidden rounded-[26px] p-6 text-white">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -top-12 -right-9 h-48 w-48 rounded-full border border-[#d5e8bf]/15"
+          >
+            <div className="absolute inset-5 rounded-full border border-[#d5e8bf]/15" />
+            <div className="absolute inset-10 rounded-full border border-[#d5e8bf]/15" />
+            <span className="absolute top-12 left-5 h-3 w-3 rounded-full bg-[#d8edb4]" />
+          </div>
+          <span className="relative inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-white/10 text-[#d8edb4]">
+            <Leaf className="h-5 w-5" />
           </span>
-        </span>
-        <span className="text-[11.5px] text-body">Your Spark</span>
-      </Link>
-      {sparks.map((s, i) => {
-        const author = authorFor(s.authorHandle, user);
-        const seen = watched.includes(s.id);
-        const theme = s.media?.kind === "spark" ? s.media.theme : "ink";
-        return (
-          <motion.div key={s.id} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.05 }} className="w-[72px] shrink-0">
-            <Link href={`/sparks/${s.id}`} className="group flex flex-col items-center gap-1.5">
-              <span className={cn("rounded-full p-[2.5px] transition-transform group-hover:scale-105", seen ? "bg-line-2" : "bg-gradient-to-tr from-ochre via-ember to-value")}>
-                <span className="flex h-[63px] w-[63px] items-center justify-center rounded-full border-[3px] border-paper" style={{ background: sparkBackground(theme) }}>
-                  <span className="font-display text-[15px] font-semibold" style={{ color: SPARK_THEMES[theme].fg }}>
-                    {author.name
-                      .split(" ")
-                      .map((w) => w[0])
-                      .join("")
-                      .slice(0, 2)}
-                  </span>
-                </span>
-              </span>
-              <span className={cn("w-full truncate text-center text-[11.5px]", seen ? "text-muted" : "font-medium text-ink")}>{author.name.split(" ")[0]}</span>
-            </Link>
-          </motion.div>
-        );
-      })}
-    </div>
-  );
-}
-
-/* ------------------------------ Composer box ------------------------------ */
-
-function ComposerBox() {
-  const user = useStore((s) => s.user);
-  if (!user) return null;
-  const actions = [
-    { kind: "image", label: "Photo", Icon: ImagePlus, cls: "text-value" },
-    { kind: "video", label: "Video", Icon: Video, cls: "text-ember" },
-    { kind: "spark", label: "Spark", Icon: Zap, cls: "text-ochre" },
-    { kind: "poll", label: "Poll", Icon: BarChart3, cls: "text-slate" },
-    { kind: "text", label: "Article", Icon: FileText, cls: "text-ink" },
-  ];
-  return (
-    <div className="rounded-[24px] border border-line bg-card p-4 sm:p-5">
-      <div className="flex items-center gap-3">
-        <Avatar name={user.name} tone="value" size={42} />
-        <Link
-          href="/create?kind=note"
-          className="flex h-11 flex-1 items-center rounded-full border border-line bg-paper px-5 text-[14.5px] text-muted transition-colors hover:border-line-2 hover:text-body"
-        >
-          What did you learn today, {user.name.split(" ")[0]}?
-        </Link>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-1 pl-0 sm:pl-[54px]">
-        {actions.map(({ kind, label, Icon, cls }) => (
-          <Link key={kind} href={`/create?kind=${kind}`} className="inline-flex h-9 items-center gap-2 rounded-full px-3 text-[13px] font-medium text-body hover:bg-paper-2 hover:text-ink">
-            <Icon className={cn("h-4 w-4", cls)} /> {label}
+          <p className="relative mt-7 font-display text-[27px] leading-[1.15] font-medium tracking-[-.04em]">
+            More life.
+            <br />
+            Less feed.
+          </p>
+          <p className="relative mt-3 text-[12px] leading-[1.8] text-white/70">
+            A few good moments. A real conversation. Then back to your world.
+          </p>
+          <div className="relative mt-5 flex items-center gap-2 border-t border-white/15 pt-4 text-[10px] text-[#d8edb4]">
+            <CircleDot className="h-3.5 w-3.5" /> Finite by design. Always.
+          </div>
+        </section>
+        <CirclesRail limit={3} />
+        <section className="px-1">
+          <Link
+            href="/lens"
+            className="flex items-center gap-2 text-[13px] font-semibold text-ink"
+          >
+            <ShieldCheck className="h-[18px] w-[18px] shrink-0 text-value" />{" "}
+            Brainrot filter
+            <ArrowUpRight className="ml-auto h-4 w-4 text-muted" />
           </Link>
-        ))}
+          <p className="mt-2 text-[12px] leading-[1.8] text-muted">
+            Attention traps are checked before new posts reach people.
+            Uncertain? A human reviews the context.
+          </p>
+          <details className="mt-3 text-[11px] text-value">
+            <summary>Fun belongs here, too.</summary>
+            <p className="mt-2 leading-relaxed text-body">
+              Humor, art, slang and gaming are welcome. Lens looks for withheld
+              payoffs, coercive engagement, empty repetition, manufactured
+              urgency and outrage farming. Demo examples are labelled.
+            </p>
+          </details>
+        </section>
+        <p className="px-1 text-[10px] tracking-wide text-muted">
+          A prototype for a more intentional internet.
+        </p>
       </div>
-    </div>
+    </aside>
   );
 }
-
-/* ------------------------------ Caught up ------------------------------ */
-
-function CaughtUp({ minutes, worthRate }: { minutes: number; worthRate: number }) {
-  const completeFeed = useStore((s) => s.completeFeed);
-  const startNewDay = useStore((s) => s.startNewDay);
-  useEffect(() => {
-    completeFeed();
-  }, [completeFeed]);
-  return (
-    <motion.section
-      initial={{ opacity: 0, y: 24, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ type: "spring", stiffness: 160, damping: 22 }}
-      className="relative mt-6 overflow-hidden rounded-[28px] bg-ink px-8 py-12 text-paper md:px-12"
-    >
-      <motion.div
-        initial={{ scale: 0, rotate: -20 }}
-        animate={{ scale: 1, rotate: 0 }}
-        transition={{ delay: 0.25, type: "spring", stiffness: 200, damping: 14 }}
-        className="mb-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#3CC7A4] text-[#0f1b2a]"
-      >
-        <Sprout className="h-7 w-7" strokeWidth={1.8} />
-      </motion.div>
-      <h2 className="font-display text-[44px] leading-[1] font-semibold tracking-[-0.04em] md:text-[56px]">You&apos;re caught up.</h2>
-      <p className="mt-4 max-w-md font-serif text-[20px] leading-snug text-paper/70 italic">That&apos;s everything worth your time today. Go do something with it.</p>
-      <div className="mt-9 grid max-w-lg grid-cols-3 gap-6 border-t border-paper/15 pt-7">
-        <div>
-          <p className="font-display text-[32px] font-semibold tracking-tight">{Math.max(1, minutes)}</p>
-          <p className="text-[12.5px] text-paper/55">minutes today</p>
-        </div>
-        <div>
-          <p className="font-display text-[32px] font-semibold tracking-tight">{pct(worthRate)}</p>
-          <p className="text-[12.5px] text-paper/55">worth it</p>
-        </div>
-        <div>
-          <p className="font-display text-[32px] font-semibold tracking-tight text-[#3CC7A4]">+1</p>
-          <p className="text-[12.5px] text-paper/55">merit</p>
-        </div>
-      </div>
-      <div className="mt-9 flex flex-wrap gap-3">
-        <Link href="/wellbeing" className="inline-flex h-11 items-center gap-2 rounded-xl bg-paper px-5 text-[14px] font-medium text-ink">
-          <HeartPulse className="h-4 w-4" /> See your week
-        </Link>
-        <Link href="/explore" className="inline-flex h-11 items-center gap-2 rounded-xl border border-paper/20 px-5 text-[14px] font-medium text-paper hover:bg-paper/10">
-          <Compass className="h-4 w-4" /> Browse the Canon
-        </Link>
-      </div>
-      <button onClick={startNewDay} className="mt-8 font-mono text-[11px] tracking-wider text-paper/35 uppercase hover:text-paper/70">
-        Prototype · jump to tomorrow&apos;s feed →
-      </button>
-      <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full border border-paper/10" />
-    </motion.section>
-  );
-}
-
-/* ------------------------------ Page ------------------------------ */
 
 export default function FeedPage() {
-  const feed = useStore((s) => s.feed);
-  const posts = useStore((s) => s.posts);
-  const myRatings = useStore((s) => s.myRatings);
-  const reads = useStore((s) => s.reads);
-  const following = useStore((s) => s.following);
-  const user = useStore((s) => s.user);
-  const [tab, setTab] = useState<"foryou" | "following">("foryou");
-
-  const rows = useMemo(
-    () =>
-      (feed?.items ?? [])
-        .map((item) => ({ item, post: posts.find((p) => p.id === item.postId) }))
-        .filter((r): r is { item: FeedItem; post: Post } => !!r.post),
-    [feed, posts],
-  );
-  const followingPosts = useMemo(
-    () =>
-      posts
-        .filter((p) => following.includes(p.authorHandle) && p.status === "screened" && p.type !== "spark" && p.verdict !== "junk")
-        .sort((a, b) => b.createdAt - a.createdAt)
-        .slice(0, 15),
-    [posts, following],
-  );
-
+  const feed = useStore((s) => s.feed),
+    session = useStore((s) => s.session),
+    posts = useStore((s) => s.posts),
+    following = useStore((s) => s.following);
+  const [tab, setTab] = useState<"selection" | "following">("selection");
   if (!feed) return null;
-
-  const isDone = (id: string) => myRatings[id] !== undefined || reads[id]?.skipped;
-  const done = rows.filter((r) => isDone(r.post.id)).length;
-  const rated = rows.filter((r) => myRatings[r.post.id] !== undefined);
-  const worthRate = rated.length ? rated.filter((r) => (myRatings[r.post.id] ?? -1) >= 1).length / rated.length : 0;
-  const minutes = Math.round(rows.reduce((a, r) => a + (reads[r.post.id]?.seconds ?? 0), 0) / 60);
-  const caughtUp = rows.length > 0 && done === rows.length;
-  const next = rows.find((r) => !isDone(r.post.id));
-
+  if (session?.status === "ended" && session.receipt)
+    return (
+      <div className="mx-auto max-w-[780px] px-5 py-10">
+        <ReceiptCard receipt={session.receipt} />
+        <Link
+          href="/session"
+          className="mt-5 inline-block text-[12px] text-muted"
+        >
+          Receipt and unfinished selection{" "}
+          <ArrowRight className="ml-1 inline h-3.5 w-3.5" />
+        </Link>
+      </div>
+    );
+  const priority = (id: string) => {
+    const p = posts.find((p) => p.id === id);
+    return p?.media?.kind === "image"
+      ? 0
+      : p?.type === "note"
+        ? 1
+        : p?.type === "video"
+          ? 2
+          : 3;
+  };
+  const previewItems = [...feed.items]
+    .sort((a, b) => priority(a.postId) - priority(b.postId))
+    .slice(0, 6);
+  const rows = (session?.plan ?? previewItems).flatMap((item) => {
+    const post = posts.find(
+      (p) =>
+        p.id === item.postId &&
+        p.status === "screened" &&
+        p.quality?.outcome === "allow",
+    );
+    return post ? [{ item, post }] : [];
+  });
+  const followed = posts
+    .filter(
+      (p) =>
+        following.includes(p.authorHandle) &&
+        p.status === "screened" &&
+        p.quality?.outcome === "allow" &&
+        p.verdict !== "junk",
+    )
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, 15);
   return (
-    <div className="mx-auto grid max-w-[1120px] gap-8 px-4 py-6 md:px-8 lg:py-8 xl:grid-cols-[minmax(0,640px)_320px] xl:justify-center">
+    <div className="mx-auto grid max-w-[1120px] items-start gap-8 px-3 py-3 sm:px-7 sm:py-7 xl:grid-cols-[minmax(0,650px)_270px] xl:gap-10 xl:px-9">
       <div className="min-w-0">
-        {/* tabs + progress */}
-        <div className="sticky top-14 z-30 -mx-4 mb-5 flex items-center justify-between gap-3 border-b border-line bg-paper/90 px-4 backdrop-blur-md md:-mx-8 md:px-8 lg:top-0">
-          <div className="flex">
-            {(
-              [
-                ["foryou", "For you"],
-                ["following", "Following"],
-              ] as const
-            ).map(([k, l]) => (
-              <button
-                key={k}
-                onClick={() => setTab(k)}
-                className={cn("relative h-14 px-4 text-[14.5px] font-semibold transition-colors", tab === k ? "text-ink" : "text-muted hover:text-ink")}
-              >
-                {l}
-                {tab === k && <motion.span layoutId="feed-tab" className="absolute right-3 bottom-0 left-3 h-[3px] rounded-full bg-value" />}
-              </button>
-            ))}
+        <header className="mb-3 flex items-center justify-between gap-3 px-1 sm:mb-5">
+          <div>
+            <h1 className="font-display text-[26px] leading-tight font-semibold tracking-[-.045em] text-ink sm:text-[32px]">
+              Life, at your pace<span className="text-value">.</span>
+            </h1>
+            <p className="mt-1 hidden text-[12px] text-muted sm:block">
+              Good people. Fresh perspectives. Room to breathe.
+            </p>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="hidden w-32 gap-[3px] sm:flex">
-              {rows.map((r) => (
-                <span key={r.post.id} className={cn("h-1.5 flex-1 rounded-full", isDone(r.post.id) ? "bg-value" : "bg-paper-2")} />
-              ))}
-            </div>
-            <span className="rounded-full bg-card px-3 py-1 font-mono text-[11.5px] text-ink ring-1 ring-line">
-              {done}/{rows.length} today
-            </span>
-          </div>
+          <Link
+            href="/create?kind=note"
+            aria-label="Share a moment"
+            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-line-2 bg-card px-3 text-[12px] font-medium text-ink hover:border-value sm:h-10"
+          >
+            <Plus className="h-4 w-4" />
+            <span className="hidden sm:inline">Share a moment</span>
+          </Link>
+        </header>
+        <SessionPlanner />
+        <div className="my-1">
+          <LaterReflections />
         </div>
-
-        <SparkStories ids={feed.sparks ?? []} />
-        <div className="mt-5">
-          <ComposerBox />
-        </div>
-
-        {tab === "foryou" ? (
+        {(session || rows.length > 0) && (
           <>
-            <ol className="mt-5 flex flex-col gap-4">
-              {rows.map((r, i) => (
-                <FeedCard key={r.post.id} index={i} total={rows.length} item={r.item} post={r.post} />
-              ))}
-            </ol>
-            {caughtUp ? (
-              <CaughtUp minutes={minutes} worthRate={worthRate} />
-            ) : (
-              rows.length > 0 && (
-                <div className="mt-5 flex flex-col items-start justify-between gap-4 rounded-[24px] border border-dashed border-line-2 p-6 sm:flex-row sm:items-center">
-                  <div>
-                    <p className="font-display text-[17px] font-semibold text-ink">{rows.length - done} left, then today&apos;s feed ends.</p>
-                    <p className="mt-1 text-[13px] text-muted">No “load more”. Rate or skip each one to finish your day.</p>
-                  </div>
-                  {next && (
-                    <Link href={`/p/${next.post.id}`}>
-                      <Button>
-                        Continue <ArrowRight className="h-4 w-4" />
-                      </Button>
-                    </Link>
+            <div className="mb-3 flex items-center gap-5 border-b border-line px-1 sm:mt-2 sm:mb-4">
+              {(
+                [
+                  ["selection", "For your time"],
+                  ["following", "Following"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => setTab(id)}
+                  className={cn(
+                    "-mb-px border-b-2 py-3 text-[12px] font-medium sm:py-3.5",
+                    tab === id
+                      ? "border-value text-ink"
+                      : "border-transparent text-muted hover:text-ink",
                   )}
-                </div>
-              )
-            )}
-          </>
-        ) : followingPosts.length ? (
-          <>
-            <ol className="mt-5 flex flex-col gap-4">
-              {followingPosts.map((p, i) => (
-                <FeedCard key={p.id} index={i} post={p} />
+                >
+                  {label}
+                </button>
               ))}
-            </ol>
-            <p className="mt-6 text-center text-[13.5px] text-muted">That&apos;s everything from people you follow.</p>
-          </>
-        ) : (
-          <div className="mt-5 rounded-[24px] border border-dashed border-line-2 p-10 text-center">
-            <p className="font-display text-[20px] font-semibold text-ink">You&apos;re not following anyone yet.</p>
-            <p className="mt-1 text-[14px] text-body">Follow people whose posts you found worth your time. There are no follower counts here.</p>
-            <div className="mx-auto mt-6 max-w-sm text-left">
-              <PeopleToFollow limit={4} />
+              <span className="ml-auto text-[10px] text-muted">
+                {tab === "selection" ? rows.length : followed.length} posts · an
+                ending
+              </span>
             </div>
-          </div>
+            <ol className="space-y-5">
+              {tab === "selection"
+                ? rows.map(({ item, post }) => (
+                    <FeedCard key={post.id} post={post} item={item} />
+                  ))
+                : followed.map((post) => (
+                    <FeedCard key={post.id} post={post} />
+                  ))}
+            </ol>
+            {tab === "following" && !followed.length && (
+              <div className="rounded-2xl border border-line bg-card p-5">
+                <p className="mb-4 text-[13px] text-body">
+                  Your people make this space yours. Follow someone to find
+                  their posts here.
+                </p>
+                <PeopleToFollow limit={3} />
+              </div>
+            )}
+            <section className="mt-6 flex flex-col items-center rounded-[26px] border border-dashed border-line-2 px-6 py-9 text-center">
+              <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-value-soft text-value">
+                <Smile className="h-6 w-6" strokeWidth={1.5} />
+              </span>
+              <h2 className="font-display text-[23px] font-medium tracking-tight text-ink">
+                A good place to leave it.
+              </h2>
+              <p className="mt-2 max-w-xs text-[12px] leading-[1.8] text-muted">
+                Your selection ends here. You don’t need to see it all to make
+                your time worthwhile.
+              </p>
+              <FinishSessionButton className="mt-5 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[12px] font-medium text-paper" />
+            </section>
+          </>
         )}
       </div>
-
-      <aside className="hidden xl:block">
-        <div className="sticky top-6 space-y-4">
-          <div className="flex items-center gap-4 rounded-3xl border border-line bg-card p-5">
-            <ProgressRing value={rows.length ? done / rows.length : 0} size={64} stroke={6}>
-              <span className="font-display text-[16px] font-semibold text-ink">{done}</span>
-            </ProgressRing>
-            <div>
-              <p className="text-[14px] font-semibold text-ink">Your day</p>
-              <p className="text-[12.5px] text-muted">
-                {minutes} min · {rated.length ? `${pct(worthRate)} worth it` : "nothing rated yet"}
-              </p>
-              <p className="mt-0.5 text-[12.5px] text-muted">{rows.length - done} left, then it ends</p>
-            </div>
-          </div>
-          <PeopleToFollow limit={4} />
-          <CirclesRail />
-          <p className="px-2 text-[11.5px] leading-relaxed text-muted">
-            No likes. No follower counts. No infinite scroll. Signed in as @{user?.handle}.
-          </p>
-        </div>
-      </aside>
+      <SocialRail />
     </div>
   );
 }

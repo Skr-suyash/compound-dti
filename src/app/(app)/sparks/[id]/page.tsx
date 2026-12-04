@@ -8,7 +8,12 @@ export default function SparkPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const feed = useStore((s) => s.feed);
-  const ids = feed?.sparks.includes(id) ? feed.sparks : [id];
+  const session = useStore((s) => s.session);
+  const planned =
+    session?.plan
+      .map((p) => p.postId)
+      .filter((postId) => feed?.sparks.includes(postId)) ?? [];
+  const ids = planned.includes(id) ? planned : [id];
   return (
     <SparkPlayer
       ids={ids}

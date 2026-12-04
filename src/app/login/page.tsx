@@ -3,35 +3,57 @@
 import { ArrowLeft, ArrowRight, Mail } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GoogleMark, LadderMark, Logo } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui";
 import { useStore } from "@/lib/store";
+import { api } from "@/lib/api";
+import type { AppData } from "@/lib/types";
 
 export default function Login() {
   const router = useRouter();
-  const user = useStore((s) => s.user);
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState(["", "", "", "", "", ""]);
   const [busy, setBusy] = useState(false);
+  const [challengeId, setChallengeId] = useState("");
+  const [developmentCode, setDevelopmentCode] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
 
-  const proceed = () => {
+  useEffect(() => { void api<{google:boolean}>("auth/providers").then((p) => setGoogleEnabled(p.google)).catch(() => {}); }, []);
+
+  const proceed = async (digits: string) => {
+    if (busy) return;
     setBusy(true);
-    setTimeout(() => router.push(user ? "/feed" : "/onboarding"), 450);
+    setError(null);
+    try {
+      const response = await api<{state:AppData}>("auth/verify", "POST", {challengeId, code:digits});
+      useStore.setState({...response.state, ready:true, syncError:null});
+      router.push(response.state.user ? "/feed" : "/onboarding");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Sign-in failed.");
+      setCode(["", "", "", "", "", ""]);
+      inputs.current[0]?.focus();
+    } finally { setBusy(false); }
   };
 
-  const sendCode = (e: React.FormEvent) => {
+  const sendCode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!/^\S+@\S+\.\S+$/.test(email)) return;
     setBusy(true);
-    setTimeout(() => {
-      setBusy(false);
+    setError(null);
+    try {
+      const response = await api<{challengeId:string;developmentCode?:string}>("auth/code", "POST", {email:email.trim()});
+      setChallengeId(response.challengeId);
+      setDevelopmentCode(response.developmentCode ?? null);
+      setCode(["", "", "", "", "", ""]);
       setStep("code");
       setTimeout(() => inputs.current[0]?.focus(), 50);
-    }, 600);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not request a code."); }
+    finally { setBusy(false); }
   };
 
   const setDigit = (i: number, v: string) => {
@@ -41,14 +63,14 @@ export default function Login() {
       digits.slice(0, 6 - i).split("").forEach((d, k) => (next[i + k] = d));
       setCode(next);
       inputs.current[Math.min(5, i + digits.length)]?.focus();
-      if (next.every(Boolean)) proceed();
+      if (next.every(Boolean)) void proceed(next.join(""));
       return;
     }
     const next = [...code];
     next[i] = digits;
     setCode(next);
     if (digits && i < 5) inputs.current[i + 1]?.focus();
-    if (next.every(Boolean)) proceed();
+    if (next.every(Boolean)) void proceed(next.join(""));
   };
 
   return (
@@ -104,12 +126,14 @@ export default function Login() {
                   Sign in to a feed that ends.
                 </h1>
                 <p className="mt-4 text-[15px] text-body">New here? We&apos;ll set up your account in under a minute.</p>
-                <button
-                  onClick={proceed}
-                  className="mt-10 flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-line-2 bg-card text-[14.5px] font-medium text-ink transition-colors hover:border-ink"
+                <a
+                  href={googleEnabled && !busy ? "/api/v1/auth/google" : undefined}
+                  aria-disabled={!googleEnabled || busy}
+                  title={googleEnabled ? "Sign in with Google" : "Google sign-in is not configured. Use email below."}
+                  className="mt-10 flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-line-2 bg-card text-[14.5px] font-medium text-ink transition-colors hover:border-ink aria-disabled:opacity-50"
                 >
                   <GoogleMark /> Continue with Google
-                </button>
+                </a>
                 <div className="my-6 flex items-center gap-4 text-[12px] text-muted">
                   <span className="h-px flex-1 bg-line" /> or with email <span className="h-px flex-1 bg-line" />
                 </div>
@@ -148,9 +172,9 @@ export default function Login() {
                 <button onClick={() => setStep("email")} className="mb-8 inline-flex items-center gap-1.5 text-[13px] text-muted hover:text-ink">
                   <ArrowLeft className="h-4 w-4" /> Use a different email
                 </button>
-                <h1 className="font-display text-[40px] leading-[1.02] font-semibold tracking-[-0.035em] text-ink">Check your inbox.</h1>
+                <h1 className="font-display text-[40px] leading-[1.02] font-semibold tracking-[-0.035em] text-ink">{developmentCode ? "Enter your local code." : "Check your inbox."}</h1>
                 <p className="mt-4 text-[15px] text-body">
-                  We sent a 6-digit code to <span className="font-medium text-ink">{email}</span>.
+                  {developmentCode ? "Development sign-in for " : "We sent a 6-digit code to "}<span className="font-medium text-ink">{email}</span>.
                 </p>
                 <div className="mt-10 flex justify-between gap-2">
                   {code.map((d, i) => (
@@ -160,6 +184,7 @@ export default function Login() {
                         inputs.current[i] = el;
                       }}
                       inputMode="numeric"
+                      disabled={busy}
                       value={d}
                       onChange={(e) => setDigit(i, e.target.value)}
                       onKeyDown={(e) => {
@@ -170,11 +195,12 @@ export default function Login() {
                     />
                   ))}
                 </div>
-                <p className="mt-4 text-[12.5px] text-muted">Prototype: any six digits will sign you in.</p>
+                <p className="mt-4 text-[12.5px] text-muted">{developmentCode ? `Local development code: ${developmentCode}. No email was sent.` : "Your code expires in 10 minutes and can be used once."}</p>
                 {busy && <p className="mt-6 text-[14px] text-value">Signing you in…</p>}
               </motion.div>
             )}
           </AnimatePresence>
+          {error && <p role="alert" className="mt-5 text-[14px] text-ember">{error}</p>}
         </div>
       </main>
     </div>

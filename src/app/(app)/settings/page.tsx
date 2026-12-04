@@ -31,6 +31,7 @@ export default function SettingsPage() {
 }
 
 function SettingsForm({ user, router }: { user: CurrentUser; router: ReturnType<typeof useRouter> }) {
+  const demoTools = useStore((s) => s.demoTools);
   const { updateProfile, signOut, resetDemo, startNewDay } = useStore.getState();
   const { theme, setTheme } = useTheme();
   const [name, setName] = useState(user.name);
@@ -87,8 +88,9 @@ function SettingsForm({ user, router }: { user: CurrentUser; router: ReturnType<
       <div className="flex justify-end pt-6">
         <Button
           disabled={!dirty || !name.trim() || topics.length === 0}
-          onClick={() => {
-            updateProfile({ name: name.trim(), bio: bio.trim(), topics });
+          onClick={async () => {
+            await updateProfile({ name: name.trim(), bio: bio.trim(), topics });
+            if (useStore.getState().syncError) return;
             toast({ title: "Saved", body: "Your profile has been updated.", tone: "ink" });
           }}
         >
@@ -131,7 +133,7 @@ function SettingsForm({ user, router }: { user: CurrentUser; router: ReturnType<
         </p>
       </Section>
 
-      <Section title="Prototype controls" sub="Helpers for demonstrating the product. Not part of the real app.">
+      {demoTools && <Section title="Prototype controls" sub="Helpers for demonstrating the product. Not part of the real app.">
         <Card className="divide-y divide-line">
           <div className="flex items-center justify-between gap-4 p-5">
             <div>
@@ -141,8 +143,8 @@ function SettingsForm({ user, router }: { user: CurrentUser; router: ReturnType<
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                startNewDay();
+              onClick={async () => {
+                await startNewDay();
                 router.push("/feed");
               }}
             >
@@ -152,29 +154,29 @@ function SettingsForm({ user, router }: { user: CurrentUser; router: ReturnType<
           <div className="flex items-center justify-between gap-4 p-5">
             <div>
               <p className="text-[14.5px] font-medium text-ink">Reset demo data</p>
-              <p className="text-[13px] text-muted">Clears everything and returns to the landing page.</p>
+              <p className="text-[13px] text-muted">Resets your demo feed and private browsing history. Shared posts and ratings are preserved.</p>
             </div>
             <Button
               variant="danger"
               size="sm"
-              onClick={() => {
-                resetDemo();
-                router.push("/");
+              onClick={async () => {
+                await resetDemo();
+                if (!useStore.getState().syncError) router.push("/feed");
               }}
             >
               <RotateCcw className="h-3.5 w-3.5" /> Reset
             </Button>
           </div>
         </Card>
-      </Section>
+      </Section>}
 
       <div className="pt-10">
         <Eyebrow className="mb-3">Session</Eyebrow>
         <Button
           variant="outline"
-          onClick={() => {
-            signOut();
-            router.push("/");
+          onClick={async () => {
+            await signOut();
+            if (!useStore.getState().syncError) router.push("/");
           }}
         >
           <LogOut className="h-4 w-4" /> Sign out

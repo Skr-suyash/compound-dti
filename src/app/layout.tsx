@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, JetBrains_Mono, Newsreader, Space_Grotesk } from "next/font/google";
 import "./globals.css";
+import { BackendProvider } from "@/components/backend-provider";
+import { Suspense } from "react";
 
 const display = Space_Grotesk({ variable: "--font-space-grotesk", subsets: ["latin"] });
 const sans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"] });
@@ -19,7 +21,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f1ea" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f8f5" },
     { media: "(prefers-color-scheme: dark)", color: "#0c141e" },
   ],
 };
@@ -38,7 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full"><Suspense fallback={<div className="min-h-screen" />}><BackendProvider>{children}</BackendProvider></Suspense></body>
     </html>
   );
 }

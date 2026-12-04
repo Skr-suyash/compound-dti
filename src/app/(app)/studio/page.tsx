@@ -3,6 +3,7 @@
 import { ArrowUpRight, ChevronRight, PenLine } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { QualityBadge } from "@/components/quality-review";
 import { MiniLadder, VerdictBadge } from "@/components/domain";
 import { PostThumb } from "@/components/media";
 import { ButtonLink, Eyebrow, PageHeader, Stat } from "@/components/ui";
@@ -25,11 +26,17 @@ export default function StudioPage() {
   const config = useStore((s) => s.config);
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>("all");
 
-  const mine = posts.filter((p) => p.authorHandle === user?.handle && p.status !== "removed").sort((a, b) => b.createdAt - a.createdAt);
+  const mine = posts
+    .filter((p) => p.authorHandle === user?.handle && p.status !== "removed")
+    .sort((a, b) => b.createdAt - a.createdAt);
   const quota = quotaFor({ posts, user, config });
   const { merit } = balances(ledger);
-  const rated = mine.map((p) => posteriorFor(p.counts, p.ai.aiQuality)).filter((p) => p.n > 0);
-  const avgWorth = rated.length ? rated.reduce((a, p) => a + p.worthPct, 0) / rated.length : 0;
+  const rated = mine
+    .map((p) => posteriorFor(p.counts, 0.5))
+    .filter((p) => p.n > 0);
+  const avgWorth = rated.length
+    ? rated.reduce((a, p) => a + p.worthPct, 0) / rated.length
+    : 0;
 
   const shown = mine.filter((p) =>
     filter === "all"
@@ -37,7 +44,8 @@ export default function StudioPage() {
       : filter === "climbing"
         ? p.stage >= 1
         : filter === "testing"
-          ? p.stage === 0 && (p.verdict === "testing" || p.verdict === "insufficient")
+          ? p.stage === 0 &&
+            (p.verdict === "testing" || p.verdict === "insufficient")
           : p.verdict === "stopped" || p.verdict === "junk",
   );
 
@@ -47,7 +55,10 @@ export default function StudioPage() {
         eyebrow="Studio"
         title={
           <>
-            Your posts, and <span className="font-serif font-normal italic">where they stand.</span>
+            Your posts, and{" "}
+            <span className="font-serif font-normal italic">
+              where they stand.
+            </span>
           </>
         }
         sub="Every verdict comes with a reason. No shadowbans, no hidden penalties — and never a penalty for low traction."
@@ -59,10 +70,31 @@ export default function StudioPage() {
       />
 
       <div className="grid grid-cols-2 gap-8 border-b border-line pb-10 md:grid-cols-4">
-        <Stat label="Posts" value={mine.length} sub={`${quota.left} of ${quota.limit} left today`} />
-        <Stat label="On the ladder" value={mine.filter((p) => p.stage >= 1).length} sub="reached Stage 1 or higher" />
-        <Stat label="Worth-it rate" value={rated.length ? pct(avgWorth) : "—"} sub="average across rated posts" accent />
-        <Stat label="Merit" value={merit} sub={<Link href="/rewards" className="hover:text-ink">View history →</Link>} />
+        <Stat
+          label="Posts"
+          value={mine.length}
+          sub={`${quota.left} of ${quota.limit} left today`}
+        />
+        <Stat
+          label="On the ladder"
+          value={mine.filter((p) => p.stage >= 1).length}
+          sub="reached Stage 1 or higher"
+        />
+        <Stat
+          label="Worth-it rate"
+          value={rated.length ? pct(avgWorth) : "—"}
+          sub="average across rated posts"
+          accent
+        />
+        <Stat
+          label="Merit"
+          value={merit}
+          sub={
+            <Link href="/rewards" className="hover:text-ink">
+              View history →
+            </Link>
+          }
+        />
       </div>
 
       <div className="mt-8 flex flex-wrap gap-1.5">
@@ -72,7 +104,9 @@ export default function StudioPage() {
             onClick={() => setFilter(k)}
             className={cn(
               "h-8 rounded-full px-3.5 text-[13px] transition-colors",
-              filter === k ? "bg-ink text-paper" : "text-body hover:bg-paper-2 hover:text-ink",
+              filter === k
+                ? "bg-ink text-paper"
+                : "text-body hover:bg-paper-2 hover:text-ink",
             )}
           >
             {label}
@@ -88,12 +122,16 @@ export default function StudioPage() {
         </div>
         {shown.length === 0 && (
           <div className="px-6 py-16 text-center">
-            <p className="font-display text-[20px] font-semibold text-ink">Nothing here yet.</p>
-            <p className="mt-1 text-[14px] text-body">Posts you write will show up with their stage and verdict.</p>
+            <p className="font-display text-[20px] font-semibold text-ink">
+              Nothing here yet.
+            </p>
+            <p className="mt-1 text-[14px] text-body">
+              Posts you write will show up with their stage and verdict.
+            </p>
           </div>
         )}
         {shown.map((post) => {
-          const p = posteriorFor(post.counts, post.ai.aiQuality);
+          const p = posteriorFor(post.counts, 0.5);
           return (
             <Link
               key={post.id}
@@ -109,20 +147,35 @@ export default function StudioPage() {
                     {post.title}
                   </p>
                   <p className="mt-1 text-[12.5px] text-muted">
-                    {post.type === "spark" ? "Spark" : post.type === "video" ? "Video" : post.type === "image" ? "Image" : "Post"} · {topicName(post.topic)} · {timeAgo(post.createdAt)}
+                    {post.type === "spark"
+                      ? "Spark"
+                      : post.type === "video"
+                        ? "Video"
+                        : post.type === "image"
+                          ? "Image"
+                          : "Post"}{" "}
+                    · {topicName(post.topic)} · {timeAgo(post.createdAt)}
                     {post.status === "screening" && " · screening…"}
                   </p>
                 </div>
               </div>
               <span className="flex items-center gap-2.5">
                 <MiniLadder stage={post.stage} verdict={post.verdict} />
-                <span className="font-mono text-[11px] text-muted">{post.stage === 3 ? "Canon" : `Stage ${post.stage}`}</span>
+                <span className="font-mono text-[11px] text-muted">
+                  {post.stage === 3 ? "Canon" : `Stage ${post.stage}`}
+                </span>
               </span>
               <span>
-                <VerdictBadge verdict={post.verdict} />
+                {post.quality?.outcome !== "allow" ? (
+                  <QualityBadge post={post} />
+                ) : (
+                  <VerdictBadge verdict={post.verdict} />
+                )}
               </span>
               <span className="font-mono text-[13px] text-ink">{p.n}</span>
-              <span className="font-mono text-[13px] text-ink">{p.n ? pct(p.worthPct) : "—"}</span>
+              <span className="font-mono text-[13px] text-ink">
+                {p.n ? pct(p.worthPct) : "—"}
+              </span>
               <ChevronRight className="hidden h-4 w-4 text-muted transition-transform group-hover:translate-x-0.5 md:block" />
             </Link>
           );

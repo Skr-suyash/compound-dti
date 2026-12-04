@@ -1,5 +1,13 @@
-export type TopicId = "coding" | "careers" | "design" | "science" | "finance";
-export type Verdict = "testing" | "valuable" | "stopped" | "insufficient" | "junk";
+import type {
+  IntentionalSession,
+  SessionReceipt,
+  PersonalFeedback,
+  ValueEvidence,
+} from "./intentions";
+export type TopicId =
+  "coding" | "careers" | "design" | "science" | "finance" | "life" | "arts";
+export type Verdict =
+  "testing" | "valuable" | "stopped" | "insufficient" | "junk";
 export type PostStatus = "screening" | "screened" | "held" | "removed";
 export type Slot = "ranked" | "discovery" | "canon";
 export type Stage = 0 | 1 | 2 | 3;
@@ -19,7 +27,8 @@ export interface Author {
   tone: AvatarTone;
 }
 
-export type AvatarTone = "value" | "ember" | "ochre" | "slate" | "ink" | "plum" | "sky" | "rose";
+export type AvatarTone =
+  "value" | "ember" | "ochre" | "slate" | "ink" | "plum" | "sky" | "rose";
 
 export type BaitPattern =
   | "clickbait_mismatch"
@@ -54,11 +63,25 @@ export interface VerdictEvent {
   to: Verdict;
   fromStage: Stage;
   toStage: Stage;
-  rule: "confident_value" | "below_bar" | "clear_negative" | "below_quorum" | "admin" | "screened";
+  rule:
+    | "confident_value"
+    | "below_bar"
+    | "clear_negative"
+    | "below_quorum"
+    | "admin"
+    | "screened";
   message: string;
 }
 
-export type SparkVisual = "lever" | "bars" | "curves" | "swatches" | "waves" | "checklist" | "steps" | "none";
+export type SparkVisual =
+  | "lever"
+  | "bars"
+  | "curves"
+  | "swatches"
+  | "waves"
+  | "checklist"
+  | "steps"
+  | "none";
 export type SparkTheme = "ink" | "value" | "ember" | "ochre" | "slate";
 
 export interface SparkScene {
@@ -85,6 +108,9 @@ export interface Reply {
 export type PostType = "text" | "link" | "video" | "image" | "spark" | "note";
 
 export interface Post {
+  quality?: import("./quality").PostQuality;
+  valueEvidence?: ValueEvidence;
+  isSeed?: boolean;
   id: string;
   authorHandle: string;
   topic: TopicId;
@@ -140,6 +166,8 @@ export interface ReadState {
 }
 
 export interface DayStat {
+  ratingCount?: number;
+  worthCount?: number;
   date: string;
   minutes: number;
   worthRate: number;
@@ -148,6 +176,8 @@ export interface DayStat {
 }
 
 export interface CurrentUser {
+  id?: string;
+  role?: "user" | "admin";
   handle: string;
   name: string;
   bio: string;
@@ -162,4 +192,42 @@ export interface AlgoConfig {
   promoteBar: number;
   junkBar: number;
   dailyQuota: number;
+}
+
+export interface Draft {
+  type: PostType;
+  topic: TopicId;
+  title: string;
+  body: string;
+  url?: string;
+  media?: Media;
+}
+
+/** Shared API snapshot. PostgreSQL is authoritative; the client keeps a view cache. */
+export interface AppData {
+  session: IntentionalSession | null;
+  receipts: SessionReceipt[];
+  myFeedback: Record<string, PersonalFeedback>;
+  laterQueue: { postId: string; title: string }[];
+  user: CurrentUser | null;
+  authenticated: boolean;
+  demoTools: boolean;
+  authors: Author[];
+  posts: Post[];
+  myRatings: Record<string, RatingValue>;
+  reads: Record<string, ReadState>;
+  saved: string[];
+  reported: string[];
+  seen: string[];
+  helpful: string[];
+  following: string[];
+  watched: string[];
+  activitySeenAt: number;
+  votes: Record<string, number>;
+  circles: string[];
+  circleStats: Record<string, { members: number; active: number }>;
+  feed: DayFeed | null;
+  history: DayStat[];
+  ledger: LedgerEntry[];
+  config: AlgoConfig;
 }

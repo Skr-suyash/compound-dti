@@ -16,13 +16,17 @@ export function Replies({ post }: { post: Post }) {
   const { addReply, toggleHelpful } = useStore.getState();
   const [draft, setDraft] = useState("");
   const [sort, setSort] = useState<"helpful" | "new">("helpful");
+  const [submitting, setSubmitting] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
 
   const replies = [...post.replies].sort((a, b) => (sort === "helpful" ? b.helpful - a.helpful || b.at - a.at : b.at - a.at));
 
-  const submit = () => {
-    if (!draft.trim()) return;
-    addReply(post.id, draft);
+  const submit = async () => {
+    if (!draft.trim() || submitting) return;
+    setSubmitting(true);
+    await addReply(post.id, draft);
+    setSubmitting(false);
+    if (useStore.getState().syncError) return;
     setDraft("");
     setSort("new");
     toast({ title: "Reply posted", body: "Readers can mark it helpful.", tone: "ink" });
@@ -66,7 +70,7 @@ export function Replies({ post }: { post: Post }) {
             />
             <div className="mt-2 flex items-center justify-between">
               <span className="font-mono text-[11px] text-muted">{draft.length}/600</span>
-              <Button size="sm" onClick={submit} disabled={!draft.trim()}>
+              <Button size="sm" onClick={submit} disabled={!draft.trim() || submitting}>
                 Reply
               </Button>
             </div>
