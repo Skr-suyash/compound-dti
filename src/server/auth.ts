@@ -52,6 +52,10 @@ function codeHash(id: string, code: string) {
   return createHmac("sha256", secret()).update(`${id}:${code}`).digest("hex");
 }
 
+function base64Url(base64: string) {
+  return base64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 export async function rateLimit(key: string, limit: number, seconds: number, db?: Db) {
   const bucket = Math.floor(Date.now() / (seconds * 1000));
   const { rows } = await (db ?? database()).query<{ hits: number }>(
@@ -99,7 +103,7 @@ export function requireAdmin(user: Account) {
 }
 
 async function setSession(userId: string) {
-  const token = randomBytes(32).toString("base64url");
+  const token = base64Url(randomBytes(32).toString("base64"));
   await database().query(
     "INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '30 days')",
     [hash(token), userId],
@@ -253,8 +257,8 @@ function googleConfig() {
 
 export async function googleStart() {
   const config = googleConfig();
-  const state = randomBytes(32).toString("base64url");
-  const verifier = randomBytes(48).toString("base64url");
+  const state = base64Url(randomBytes(32).toString("base64"));
+  const verifier = base64Url(randomBytes(48).toString("base64"));
   await database().query(
     "INSERT INTO oauth_states(state_hash,verifier,expires_at) VALUES($1,$2,now()+interval '10 minutes')",
     [hash(state), verifier],
@@ -273,7 +277,7 @@ export async function googleStart() {
     response_type: "code",
     scope: "openid email profile",
     state,
-    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+    code_challenge: base64Url(createHash("sha256").update(verifier).digest("base64")),
     code_challenge_method: "S256",
   }).toString();
   return url.toString();

@@ -171,9 +171,15 @@ function ClipCard({
           {media?.kind === "spark" ? "Spark" : "Short video"} · {topicName(post.topic)}
         </div>
         <h2 className="mt-2 font-display text-xl leading-tight font-semibold text-ink">{post.title}</h2>
-        <Link href={`/u/${post.authorHandle}`} className="mt-1 inline-block text-sm text-muted hover:text-value">
-          @{post.authorHandle}
-        </Link>
+        {post.isSeed && post.id.startsWith("clip-preview-") && post.url ? (
+          <a href={post.url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm text-muted hover:text-value">
+            Source · {post.site}
+          </a>
+        ) : (
+          <Link href={`/u/${post.authorHandle}`} className="mt-1 inline-block text-sm text-muted hover:text-value">
+            @{post.authorHandle}
+          </Link>
+        )}
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
           <Button size="sm" variant="ghost" aria-pressed={saved} onClick={() => void useStore.getState().toggleSave(post.id)}>
             <Bookmark className={cn("size-4", saved && "fill-current text-value")} />
@@ -217,7 +223,7 @@ function ClipSelection({ clips }: { clips: Post[] }) {
     const description = session.status === "ended" ? "Your private receipt is ready."
       : over ? "Playback has stopped at your chosen limit."
       : paused ? "Use Resume above when you’re ready to watch again."
-      : ended ? "You’ve reached the end of your planned clips."
+      : ended ? "You’ve reached the end of this selection."
       : "Clips come from your current plan. A different intention or topic may include more.";
     return (
       <section className="rounded-[26px] border border-line bg-card p-7 sm:p-9" aria-live="polite">
@@ -274,6 +280,7 @@ export default function ClipsPage() {
   const session = useStore((s) => s.session);
   const feed = useStore((s) => s.feed);
   const posts = useStore((s) => s.posts);
+  const [showSamples, setShowSamples] = useState(true);
   useEffect(() => { void useStore.getState().refresh(); }, []);
 
   function eligible(post: Post | undefined): post is Post {
@@ -286,11 +293,14 @@ export default function ClipsPage() {
     return post.media?.kind === "youtube" && !!post.media.short && post.quality.humanReviewed;
   }
   const planned = (session?.plan ?? []).map(({ postId }) => posts.find((post) => post.id === postId)).filter(eligible);
+  const samples = posts.filter((post) => post.isSeed && post.id.startsWith("clip-preview-") && eligible(post))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const viewingSamples = showSamples && samples.length > 0;
   const starterLessons = planned.some((post) => post.media?.kind === "clip")
     ? []
-    : posts.filter((post) => post.isSeed && post.media?.kind === "clip" && eligible(post))
+    : posts.filter((post) => post.isSeed && post.media?.kind === "clip" && !post.id.startsWith("clip-preview-") && eligible(post))
       .sort((a, b) => a.id.localeCompare(b.id));
-  const clips = [...starterLessons, ...planned];
+  const clips = viewingSamples ? samples : [...starterLessons, ...planned];
 
   return (
     <div className="mx-auto max-w-[540px] px-3 py-4 sm:px-6 sm:py-7">
@@ -299,12 +309,22 @@ export default function ClipsPage() {
           <h1 className="font-display text-[30px] leading-none font-semibold tracking-[-.045em] text-ink sm:text-[36px]">Clips<span className="text-value">.</span></h1>
           <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted">
             <ShieldCheck className="size-3.5 shrink-0 text-value" />
-            {starterLessons.length ? "Starter lessons and clips from your plan" : "Reviewed short videos and Sparks from your plan"}
+            {viewingSamples ? "Curated demo videos · NASA" : starterLessons.length ? "Starter lessons and clips from your plan" : "Reviewed short videos and Sparks from your plan"}
           </p>
         </div>
         <ButtonLink href="/create?kind=video" size="sm" variant="outline" className="shrink-0">Share a video</ButtonLink>
       </header>
-      {feed ? <ClipSelection key={session?.id ?? "new"} clips={clips} /> : (
+      {samples.length > 0 && (
+        <div className="mb-3 flex gap-2" role="group" aria-label="Clip selection">
+          <Button size="sm" variant={viewingSamples ? "accent" : "outline"} aria-pressed={viewingSamples} onClick={() => setShowSamples(true)}>
+            Sample videos
+          </Button>
+          <Button size="sm" variant={viewingSamples ? "outline" : "accent"} aria-pressed={!viewingSamples} onClick={() => setShowSamples(false)}>
+            Your plan
+          </Button>
+        </div>
+      )}
+      {feed ? <ClipSelection key={`${session?.id ?? "new"}:${viewingSamples}`} clips={clips} /> : (
         <p className="rounded-2xl border border-line bg-card p-5 text-sm text-body" role="status">Loading today’s selection…</p>
       )}
     </div>

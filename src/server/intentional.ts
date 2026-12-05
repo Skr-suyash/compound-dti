@@ -179,7 +179,7 @@ export async function sessionAction(
   db: Db,
   user: Account,
   day: string,
-  action: "pause" | "resume" | "finish",
+  action: "pause" | "resume" | "finish" | "reset",
   input: unknown,
 ) {
   const row = await sessionFor(db, user, day);
@@ -199,6 +199,19 @@ export async function sessionAction(
   if (action === "resume") {
     await db.query(
       "UPDATE reading_sessions SET status='active',last_heartbeat=now() WHERE id=$1 AND status<>'active'",
+      [row.id],
+    );
+    return;
+  }
+  if (action === "reset") {
+    requireCondition(
+      row.status !== "ended",
+      409,
+      "SESSION_ENDED",
+      "Start a new session to reset its time.",
+    );
+    await db.query(
+      "UPDATE reading_sessions SET active_seconds=0,status='active',last_heartbeat=now() WHERE id=$1",
       [row.id],
     );
     return;

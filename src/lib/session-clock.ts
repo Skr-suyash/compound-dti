@@ -19,6 +19,12 @@ class LocalSessionClock {
   pause() { this.paused = true; }
   resume() { this.paused = false; }
 
+  reset() {
+    this.seconds = 0;
+    try { localStorage.setItem(this.key, "0"); } catch {}
+    this.changed();
+  }
+
   constructor(private key: string, initialSeconds: number) {
     this.serverSeconds = Math.max(0, Math.floor(initialSeconds));
     this.seconds = this.readSaved() ?? this.serverSeconds;
