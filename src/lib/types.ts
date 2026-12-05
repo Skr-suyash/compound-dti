@@ -92,6 +92,7 @@ export interface SparkScene {
 }
 
 export type Media =
+  | { kind: "clip"; src: string; duration?: number }
   | { kind: "youtube"; id: string; channel: string; title: string }
   | { kind: "image"; src: string; alt: string }
   | { kind: "spark"; scenes: SparkScene[]; theme: SparkTheme }

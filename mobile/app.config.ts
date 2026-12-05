@@ -34,6 +34,7 @@ const config: ExpoConfig = {
   plugins: [
     "expo-router",
     "expo-font",
+    "expo-video",
     ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 160, backgroundColor: "#0c141e", dark: { image: "./assets/splash-icon.png", backgroundColor: "#0c141e" } }],
     ["expo-image-picker", { photosPermission: "Compound uses your photos when you add an image to a post." }],
   ],

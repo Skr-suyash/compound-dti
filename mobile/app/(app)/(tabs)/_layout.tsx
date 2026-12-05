@@ -1,7 +1,7 @@
 // Main tabs: header (logo, activity bell, menu), session bar, bottom navigation with a raised Write button.
 import { Tabs, type BottomTabBarProps } from "expo-router/js-tabs";
-import { router } from "expo-router";
-import { Award, BarChart3, Bell, Bookmark, Compass, Home, Leaf, Menu, PlayCircle, Plus, ScanSearch, Settings, Shield, User, Users } from "lucide-react-native";
+import { router, usePathname } from "expo-router";
+import { Award, BarChart3, Bell, Bookmark, Clapperboard, Compass, Home, Leaf, Menu, PlayCircle, Plus, ScanSearch, Settings, Shield, User, Users } from "lucide-react-native";
 import { useState, type ComponentType } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -28,6 +28,7 @@ const MENU: { href: string; label: string; sub: string; Icon: Icon; admin?: bool
 function AppHeader() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const pathname = usePathname();
   const [menu, setMenu] = useState(false);
   const user = useStore((s) => s.user);
   const posts = useStore((s) => s.posts);
@@ -38,6 +39,7 @@ function AppHeader() {
     setMenu(false);
     router.push(href as never);
   };
+  if (pathname.endsWith("/clips")) return null;
   return (
     <View style={{ backgroundColor: c.card }}>
       <View style={{ paddingTop: insets.top, borderBottomWidth: 1, borderBottomColor: c.line }}>
@@ -83,6 +85,7 @@ function AppHeader() {
 const TABS: Record<string, { label: string; Icon: Icon }> = {
   feed: { label: "Home", Icon: Home },
   explore: { label: "Explore", Icon: Compass },
+  clips: { label: "Clips", Icon: Clapperboard },
   circles: { label: "Circles", Icon: Users },
   me: { label: "You", Icon: User },
 };
@@ -90,6 +93,7 @@ const TABS: Record<string, { label: string; Icon: Icon }> = {
 function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  if (state.routes[state.index]?.name === "clips") return null;
   const routes = state.routes.filter((r) => TABS[r.name]);
   const button = (route: (typeof routes)[number]) => {
     const { label, Icon } = TABS[route.name];
@@ -113,7 +117,7 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   };
   return (
     <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: c.card, borderTopWidth: 1, borderTopColor: c.line, paddingBottom: Math.max(insets.bottom, 8), paddingTop: 6, paddingHorizontal: 6 }}>
-      {routes.slice(0, 2).map(button)}
+      {routes.slice(0, 3).map(button)}
       <View style={{ flex: 1, alignItems: "center" }}>
         <Pressable
           accessibilityLabel="Write a post"
@@ -124,7 +128,7 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
         </Pressable>
         <Text style={{ fontFamily: fonts.sans, fontSize: 10.5, color: c.muted, marginTop: 2 }}>Write</Text>
       </View>
-      {routes.slice(2).map(button)}
+      {routes.slice(3).map(button)}
     </View>
   );
 }
@@ -135,6 +139,7 @@ export default function TabsLayout() {
     <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ header: () => <AppHeader />, sceneStyle: { backgroundColor: c.paper } }}>
       <Tabs.Screen name="feed" />
       <Tabs.Screen name="explore" />
+      <Tabs.Screen name="clips" />
       <Tabs.Screen name="circles" />
       <Tabs.Screen name="me" />
     </Tabs>

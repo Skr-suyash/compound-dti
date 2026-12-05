@@ -53,6 +53,24 @@ function randomUUID() {
   return ExpoCrypto.randomUUID();
 }
 
+function randomInt(min, max) {
+  if (max === undefined) {
+    max = min;
+    min = 0;
+  }
+  const range = max - min;
+  const space = 2 ** 48;
+  if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || range <= 0 || range >= space) {
+    throw new RangeError("Invalid random integer range");
+  }
+  const limit = space - (space % range);
+  let value;
+  do {
+    value = randomBytes(6).readUIntBE(0, 6);
+  } while (value >= limit);
+  return min + value % range;
+}
+
 function timingSafeEqual(a, b) {
   if (a.length !== b.length) throw new RangeError("Input buffers must have the same byte length");
   let diff = 0;
@@ -82,4 +100,4 @@ const subtle = {
 
 const webcrypto = { getRandomValues, randomUUID, subtle };
 
-module.exports = { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual, getRandomValues, webcrypto, subtle };
+module.exports = { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual, getRandomValues, webcrypto, subtle };

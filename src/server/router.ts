@@ -219,14 +219,14 @@ export async function handleApi(request: Request, segments: string[]) {
         return json({ result: null, patch: await trackingSnapshot(db, user, false) });
       }
       if (
-        ["session/pause", "session/resume", "session/finish"].includes(path) &&
+        ["session/pause", "session/resume", "session/finish", "session/reset"].includes(path) &&
         method === "POST"
       ) {
         await intentional.sessionAction(
           db,
           user,
           dayFor(user),
-          path.split("/")[1] as "pause" | "resume" | "finish",
+          path.split("/")[1] as "pause" | "resume" | "finish" | "reset",
           input,
         );
         return finish();

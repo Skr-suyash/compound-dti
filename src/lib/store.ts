@@ -26,7 +26,7 @@ type ProfileInput = {
 interface Actions {
   setSessionPlan: (choice: SessionChoice) => Promise<void>;
   sessionAction: (
-    action: "pause" | "resume" | "finish",
+    action: "pause" | "resume" | "finish" | "reset",
     reflection?: string,
   ) => Promise<void>;
   sessionHeartbeat: (
