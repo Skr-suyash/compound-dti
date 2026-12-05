@@ -52,7 +52,9 @@ export interface IntentionalSession extends SessionChoice {
   receipt: SessionReceipt | null;
 }
 export const estimatedSeconds = (p: Post) =>
-  Math.max(30, Math.ceil(p.readMinutes * 60));
+  p.media?.kind === "clip" && p.media.duration
+    ? Math.ceil(p.media.duration)
+    : Math.max(30, Math.ceil(p.readMinutes * 60));
 
 /** Explicit choices only. Duration, views, replies, and repeat plays never affect score. */
 export function planSession(

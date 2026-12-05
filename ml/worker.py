@@ -90,10 +90,11 @@ def feature_models():
 
         visual = vision.efficientnet_b0(weights=vision.EfficientNet_B0_Weights.DEFAULT)
         visual.classifier = nn.Identity()
-        runtime["visual"] = visual.eval()
-        runtime["transform"] = transforms.Compose([transforms.ToPILImage(), transforms.Resize((224, 224)), transforms.ToTensor(), transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])
-        runtime["tokenizer"] = DistilBertTokenizer.from_pretrained("distilbert-base-uncased")
-        runtime["bert"] = DistilBertModel.from_pretrained("distilbert-base-uncased").eval()
+        transform = transforms.Compose([transforms.ToPILImage(), transforms.Resize((224, 224)), transforms.ToTensor(), transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])
+        bert_id = "distilbert/distilbert-base-uncased"
+        tokenizer = DistilBertTokenizer.from_pretrained(bert_id)
+        bert = DistilBertModel.from_pretrained(bert_id).eval()
+        runtime.update(visual=visual.eval(), transform=transform, tokenizer=tokenizer, bert=bert)
 
 
 def infer(filename: Path, version: str):

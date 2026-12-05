@@ -15,6 +15,7 @@ export const composerDraftSchema = z.object({
   url: z.string().max(2048),
   body: z.string().max(100000),
   image: z.string().max(6000000).nullable(),
+  clip: z.string().max(6000000).nullable().optional(),
   alt: z.string().max(1000),
   pollOptions: z.array(z.string().max(200)).max(6),
   videoMeta: z.object({ channel: z.string(), title: z.string() }).nullable(),

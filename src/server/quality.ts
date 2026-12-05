@@ -190,6 +190,7 @@ export async function review(
     .object({
       outcome: z.enum(["allow", "review", "flag"]),
       reason: z.string().trim().min(10).max(2000),
+      watchedShort: z.boolean().optional(),
     })
     .strict()
     .parse(input);
@@ -199,6 +200,14 @@ export async function review(
     409,
     "REMOVED",
     "Use the existing restore action before reviewing removed content.",
+  );
+  requireCondition(
+    data.outcome !== "allow" ||
+      (post.media?.kind !== "clip" && !(post.media?.kind === "youtube" && post.media.short)) ||
+      data.watchedShort === true,
+    400,
+    "SHORT_REVIEW_REQUIRED",
+    "Confirm you reviewed the full video and audio before approving this Short.",
   );
   await db.query(
     "UPDATE posts SET quality_state=$2,quality_reason=$3,quality_reviewed_by=$4,quality_decided_at=now(),status=CASE WHEN $2='allow' THEN 'screened' ELSE 'held' END WHERE id=$1",

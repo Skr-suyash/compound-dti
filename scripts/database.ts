@@ -92,7 +92,7 @@ async function seed() {
       );
       if (!result.rowCount) {
         // Refresh only this owned illustrative fixture; never change member posts.
-        if (post.id === "social-making-space")
+        if (post.id === "social-making-space" || post.media?.kind === "clip")
           await db.query(
             "UPDATE posts SET body=$2,media=$3 WHERE id=$1 AND is_seed",
             [post.id, post.body, JSON.stringify(post.media)],

@@ -27,12 +27,30 @@ import { useStore } from "@/lib/store";
 import {
   flushSessionClock, registerSessionFlush, localSessionClock,
   emptyClockSubscribe, emptyClockSnapshot,
+  SESSION_ACTIVITY_EVENT,
 } from "@/lib/session-clock";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui";
 
 const clock = (s: number) =>
   `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+export function useSessionClock() {
+  const session = useStore((s) => s.session);
+  const account = useStore((s) => s.user?.id ?? s.user?.handle ?? "reader");
+  const sessionId = session?.id;
+  const initialSeconds = session?.activeSeconds ?? 0;
+  const browserClock = useMemo(
+    () => sessionId ? localSessionClock(account, sessionId, initialSeconds) : null,
+    [account, sessionId, initialSeconds],
+  );
+  const elapsed = useSyncExternalStore(
+    browserClock?.subscribe ?? emptyClockSubscribe,
+    browserClock?.getSnapshot ?? emptyClockSnapshot,
+    browserClock?.getServerSnapshot ?? emptyClockSnapshot,
+  );
+  return { session, browserClock, elapsed };
+}
 
 export function SessionPlanner() {
   const session = useStore((s) => s.session);
@@ -333,20 +351,9 @@ export function FinishSessionButton({ className }: { className?: string }) {
 }
 
 export function SessionBar() {
-  const session = useStore((s) => s.session);
-  const account = useStore((s) => s.user?.id ?? s.user?.handle ?? "reader");
+  const { session, browserClock, elapsed } = useSessionClock();
   const sessionId = session?.id,
     sessionStatus = session?.status;
-  const initialSeconds = session?.activeSeconds ?? 0;
-  const browserClock = useMemo(
-    () => sessionId ? localSessionClock(account, sessionId, initialSeconds) : null,
-    [account, sessionId, initialSeconds],
-  );
-  const elapsed = useSyncExternalStore(
-    browserClock?.subscribe ?? emptyClockSubscribe,
-    browserClock?.getSnapshot ?? emptyClockSnapshot,
-    browserClock?.getServerSnapshot ?? emptyClockSnapshot,
-  );
   const [controlling, setControlling] = useState(false);
   useEffect(() => {
     if (!sessionId || sessionStatus !== "active" || !browserClock) return;
@@ -416,7 +423,8 @@ export function SessionBar() {
         }),
       }).catch(() => {});
     };
-    for (const event of ["pointerdown", "keydown", "scroll", "touchstart"])
+    const activityEvents = ["pointerdown", "keydown", "scroll", "touchstart", SESSION_ACTIVITY_EVENT];
+    for (const event of activityEvents)
       window.addEventListener(event, activity, { passive: true });
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("focus", focus);
@@ -426,7 +434,7 @@ export function SessionBar() {
       clearInterval(timer);
       unregister();
       unload();
-      for (const event of ["pointerdown", "keydown", "scroll", "touchstart"])
+      for (const event of activityEvents)
         window.removeEventListener(event, activity);
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("focus", focus);

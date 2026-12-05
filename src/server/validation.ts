@@ -58,12 +58,18 @@ const scene = z
   })
   .strict();
 const media = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("clip"),
+    src: z.string().max(6000000),
+    duration: z.number().positive().max(180).optional(),
+  }).strict(),
   z
     .object({
       kind: z.literal("youtube"),
       id: z.string().regex(/^[\w-]{11}$/),
       channel: text(160),
       title: text(300),
+      short: z.boolean().optional(),
     })
     .strict(),
   z
@@ -120,8 +126,8 @@ export const draftSchema = z
       (!d.url || !/^https?:\/\//.test(d.url) || words < 20)
     )
       issue("Links need an HTTP(S) URL and a 20 word explanation.");
-    if (d.type === "video" && (d.media?.kind !== "youtube" || words < 20))
-      issue("Videos need a YouTube ID and a 20 word explanation.");
+    if (d.type === "video" && ((!d.media || !["youtube", "clip"].includes(d.media.kind)) || words < 20))
+      issue("Videos need an MP4 or a YouTube link and a 20 word explanation.");
     if (d.type === "image" && (d.media?.kind !== "image" || words < 10))
       issue("Images need alt text and a 10 word caption.");
     if (d.type === "spark" && (d.media?.kind !== "spark" || words < 5))
@@ -135,7 +141,7 @@ export const draftSchema = z
     const expected = { video: "youtube", image: "image", spark: "spark" }[
       d.type as "video" | "image" | "spark"
     ];
-    if (expected && d.media?.kind !== expected)
+    if (expected && d.media?.kind !== expected && !(d.type === "video" && d.media?.kind === "clip"))
       issue("Media does not match the post format.");
     if ((d.type === "text" || d.type === "link") && d.media)
       issue("Articles and links cannot attach this media.");

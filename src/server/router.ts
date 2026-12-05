@@ -603,18 +603,36 @@ export async function handleApi(request: Request, segments: string[]) {
         );
         const asset = (
           await db.query<{ data: Buffer; content_type: string }>(
-            `SELECT a.data,a.content_type FROM media_assets a WHERE a.id=$1 AND (a.owner_id=$2 OR EXISTS(SELECT 1 FROM posts p WHERE p.status='screened' AND p.quality_state='allow' AND p.media->>'src'=$3))`,
-            [segments[1], user.id, `/api/v1/media/${segments[1]}`],
+            `SELECT a.data,a.content_type FROM media_assets a WHERE a.id=$1 AND (a.owner_id=$2 OR EXISTS(
+              SELECT 1 FROM posts p WHERE p.media->>'src'=$3 AND ($4 OR (p.status='screened' AND p.quality_state='allow'))))`,
+            [segments[1], user.id, `/api/v1/media/${segments[1]}`, user.role === "admin"],
           )
         ).rows[0];
         requireCondition(asset, 404, "NOT_FOUND", "Image not found.");
-        return new NextResponse(new Uint8Array(asset.data), {
-          headers: {
-            "Content-Type": asset.content_type,
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private,max-age=3600",
-          },
+        const headers = new Headers({
+          "Content-Type": asset.content_type,
+          "X-Content-Type-Options": "nosniff",
+          "Cache-Control": asset.content_type === "video/mp4" ? "private,no-store" : "private,max-age=3600",
         });
+        if (asset.content_type === "video/mp4") {
+          headers.set("Accept-Ranges", "bytes");
+          const range = request.headers.get("range");
+          const size = asset.data.length;
+          if (range) {
+            const match = /^bytes=(\d*)-(\d*)$/i.exec(range);
+            const start = match?.[1] ? Number(match[1]) : Math.max(0, size - Number(match?.[2]));
+            const end = match?.[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+            if (!match || !Number.isSafeInteger(start) || start >= size || end < start) {
+              headers.set("Content-Range", `bytes */${size}`);
+              return new NextResponse(null, { status: 416, headers });
+            }
+            headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
+            headers.set("Content-Length", String(end - start + 1));
+            return new NextResponse(new Uint8Array(asset.data.subarray(start, end + 1)), { status: 206, headers });
+          }
+          headers.set("Content-Length", String(size));
+        }
+        return new NextResponse(new Uint8Array(asset.data), { headers });
       }
       content.notFound();
     });

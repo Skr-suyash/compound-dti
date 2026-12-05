@@ -14,6 +14,7 @@ import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui";
 import { CreatorCoach } from "./creator-coach";
+import { LocalClipPlayer, YouTubePlayer } from "./media";
 
 export function QualityBadge({ post }: { post: Post }) {
   if (post.isSeed) return null;
@@ -64,7 +65,8 @@ export function QualityReview({ post }: { post: Post }) {
     [error, setError] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
     [explanation, setExplanation] = useState(""),
-    [moderatorReason, setModeratorReason] = useState("");
+    [moderatorReason, setModeratorReason] = useState(""),
+    [watchedShort, setWatchedShort] = useState(false);
   const [editing, setEditing] = useState(false),
     [title, setTitle] = useState(post.title),
     [body, setBody] = useState(post.body);
@@ -111,6 +113,7 @@ export function QualityReview({ post }: { post: Post }) {
   if (!own && !admin) return null;
   const report = detail?.job?.report,
     decision = report?.quality;
+  const short = post.media?.kind === "clip" || (post.media?.kind === "youtube" && post.media.short) ? post.media : null;
   return (
     <section className="rounded-[24px] border border-value/20 bg-card p-5 sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -325,6 +328,22 @@ export function QualityReview({ post }: { post: Post }) {
           <p className="text-[12px] font-semibold text-ink">
             Moderator decision
           </p>
+          {short && (
+            <div className="mt-3 space-y-3">
+              {short.kind === "clip" ? (
+                <LocalClipPlayer src={short.src} title={post.title} className="max-h-96 rounded-xl" />
+              ) : <YouTubePlayer media={short} />}
+              <label className="flex items-start gap-2 text-[12px] text-body">
+                <input
+                  type="checkbox"
+                  checked={watchedShort}
+                  onChange={(event) => setWatchedShort(event.target.checked)}
+                  className="mt-0.5 accent-value"
+                />
+                I reviewed the full video and audio against Compound’s quality policy.
+              </label>
+            </div>
+          )}
           <textarea
             aria-label="Moderator decision reason"
             maxLength={2000}
@@ -339,11 +358,12 @@ export function QualityReview({ post }: { post: Post }) {
                 key={outcome}
                 size="sm"
                 variant={outcome === "allow" ? "accent" : "outline"}
-                disabled={busy || moderatorReason.trim().length < 10}
+                disabled={busy || moderatorReason.trim().length < 10 || (outcome === "allow" && !!short && !watchedShort)}
                 onClick={() =>
                   void change(`admin/quality/${post.id}`, "PATCH", {
                     outcome,
                     reason: moderatorReason,
+                    ...(short ? { watchedShort } : {}),
                   })
                 }
               >

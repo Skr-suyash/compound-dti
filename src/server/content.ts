@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { clipDuration } from "./clip-duration";
 import { decide, STAGE_TARGETS, type Decision } from "@/lib/scoring";
 import type {
   AiScores,
@@ -96,7 +97,7 @@ async function storeImage(db: Db, user: Account, src: string) {
       "Invalid uploaded image.",
     );
     const exists = await db.query(
-      "SELECT id FROM media_assets WHERE id=$1 AND owner_id=$2",
+      "SELECT id FROM media_assets WHERE id=$1 AND owner_id=$2 AND content_type IN ('image/jpeg','image/png','image/webp')",
       [id, user.id],
     );
     requireCondition(
@@ -178,6 +179,23 @@ export async function createPost(
   const media = draft.media ? structuredClone(draft.media) : undefined;
   if (media?.kind === "image")
     media.src = await storeImage(db, user, media.src);
+  if (media?.kind === "clip") {
+    const match = /^data:video\/mp4;base64,([A-Za-z0-9+/=]+)$/.exec(media.src);
+    const data = Buffer.from(match?.[1] ?? "", "base64");
+    requireCondition(
+      data.length >= 16 && data.length <= 4194304 && data.toString("ascii", 4, 8) === "ftyp",
+      400, "INVALID_CLIP", "Upload an MP4 video no larger than 4 MB.",
+    );
+    const duration = clipDuration(data);
+    requireCondition(duration > 0 && duration <= 180, 400, "INVALID_CLIP_DURATION", "The MP4 must be playable and at most three minutes long.");
+    media.duration = duration;
+    const assetId = randomUUID();
+    await db.query(
+      "INSERT INTO media_assets(id,owner_id,content_type,data) VALUES($1,$2,'video/mp4',$3)",
+      [assetId, user.id, data],
+    );
+    media.src = `/api/v1/media/${assetId}`;
+  }
   if (media?.kind === "poll")
     media.options = media.options.map((o) => ({ label: o.label, votes: 0 }));
   const id = `${
@@ -765,6 +783,14 @@ export async function moderate(
 ) {
   requireAdmin(user);
   const { post, authorId } = await getPost(db, user, id, true);
+  requireCondition(
+    action !== "approve" ||
+      (post.media?.kind !== "clip" && !(post.media?.kind === "youtube" && post.media.short)) ||
+      (post.quality?.outcome === "allow" && post.quality.humanReviewed),
+    400,
+    "SHORT_REVIEW_REQUIRED",
+    "Approve this Short from its quality review after checking the full video and audio.",
+  );
   const status =
     action === "remove"
       ? "removed"
