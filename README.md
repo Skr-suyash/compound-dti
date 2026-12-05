@@ -73,26 +73,108 @@ See [LENS.md](LENS.md) for the trained video-model integration, publication qual
 
 ## Run locally
 
-Install Node.js 20.9 or newer and run `npm ci` from the repository root. Complete the one-time [model setup](LENS.md#start-the-demo), including the Python environment, video checkpoints, Ollama embeddings and Groq key. Then start the complete prototype in one terminal:
+### Prerequisites
+
+| Requirement | Setup |
+|---|---|
+| Node.js | Install Node.js 20.9 or newer |
+| Dependencies | Run `npm ci` from the repository root |
+| Python environment | Complete the one-time [Lens model setup](LENS.md#start-the-demo) |
+| Video checkpoints | Download the required [Lens](LENS.md) classifier checkpoints |
+| Ollama embeddings | Install and run Ollama with the embedding model |
+| Hosted review | Add `GROQ_API_KEY` to the private `.env.local` file |
+
+Use [.env.example](.env.example) and [BACKEND.md](BACKEND.md) when connecting an existing PostgreSQL server or configuring email delivery.
+
+### Unified launcher
+
+Start the complete prototype from one terminal:
 
 ```powershell
 npm run dev:all
 ```
 
-This starts PostgreSQL, the Lens video worker and Next.js, and starts Ollama when needed. It waits for services, applies database migrations and seeds a new database. Existing databases are migrated without reseeding, and already running services are reused. Press Ctrl+C to stop services created by this command; services you started separately stay running.
+This starts PostgreSQL, the Lens video worker, Next.js, and Ollama when needed. It waits for services, applies database migrations, and seeds a fresh database. Existing databases are migrated without reseeding, and already running services are reused.
 
-To run services separately, use `npm run db:local`, `npm run lens:worker` and `npm run dev` in separate terminals. On first setup, run `npm run db:setup` after PostgreSQL starts. Ollama must also be running for embeddings.
+Press Ctrl+C to stop services created by this command. Services started separately remain running.
 
-Open [http://localhost:3000](http://localhost:3000). The local launcher creates development settings in `.env.local`; keep that file private. Add your own `GROQ_API_KEY` there for hosted content review. Use [.env.example](.env.example) and [BACKEND.md](BACKEND.md) when connecting an existing PostgreSQL server or configuring email delivery.
+Open [http://localhost:3000](http://localhost:3000).
 
-To move the existing local data to hosted PostgreSQL, use `npm run db:cloud -- backup`, configure the private `CLOUD_DATABASE_URL`, then follow the [cloud migration steps](BACKEND.md#move-all-existing-data-to-hosted-postgresql). The migration verifies every table before switching the app and preserves the original local database. Neon uses a pooled `DATABASE_URL` for the app and `DATABASE_URL_UNPOOLED` for schema commands and backups; both remain in the private environment file.
+### Individual services
+
+Run these commands in separate terminals when you need explicit control:
+
+| Service | Command | When to use it |
+|---|---|---|
+| PostgreSQL | `npm run db:local` | Start the local database |
+| Lens worker | `npm run lens:worker` | Start local video analysis |
+| Next.js | `npm run dev` | Start the web application |
+| Database setup | `npm run db:setup` | Perform first-time PostgreSQL setup |
+| Database migration | `npm run db:migrate` | Update an existing local database |
+
+The local launcher creates development settings in `.env.local`; keep this file private. Ollama must remain running for embedding-based features.
+
+## Key routes & walkthroughs
+
+| Route or feature | Purpose |
+|---|---|
+| `/demo` | Private guided walkthrough. Run `npm run demo:prepare` to prepare matching cached model results for presentation. |
+| `/feed` | Plan a bounded session and review the curated 12-post daily digest. |
+| `/session` | View the private receipt for a completed session. |
+| Creator Coach | Preserve supplied facts, re-run changed drafts through the real publication gate, and restore unfinished drafts or uploaded images locally. |
+
+## Documentation & research map
+
+| Resource | What it covers |
+|---|---|
+| [BACKEND.md](BACKEND.md) | PostgreSQL setup, authentication, feature coverage, API routes, and configuration |
+| [LENS.md](LENS.md) | Trained video integration, publication quality gate, creator appeals, diagnostic inference, and the judging walkthrough |
+| [TODO.md](TODO.md) | Implemented differentiators and the evolving product roadmap |
+| [public/demo/research-kit.md](public/demo/research-kit.md) | Blank research materials for collecting and labelling fresh examples |
+
+After a study run, use:
+
+```powershell
+npm run lens:study -- --input=.local/my-content-study.json
+```
+
+This is a research workflow, not a replacement for participant observation or proof of universal model accuracy.
+
+## Cloud migration
+
+Move existing local data to hosted PostgreSQL:
+
+```powershell
+npm run db:cloud -- backup
+```
+
+Configure the private `CLOUD_DATABASE_URL`, then follow the [cloud migration steps](BACKEND.md#move-all-existing-data-to-hosted-postgresql). The migration verifies every table before switching the app and preserves the original local database.
+
+For Neon:
+
+| Environment variable | Use |
+|---|---|
+| `DATABASE_URL` | Pooled connection for the application |
+| `DATABASE_URL_UNPOOLED` | Direct connection for schema commands and backups |
+
+Keep both values and `CLOUD_DATABASE_URL` private in the environment file.
 
 ## Pitch and recorded demo
 
-The latest [editable pitch deck](artifacts/Compound_Pitch_Bold_Edition.pptx) and [4:51 narrated demo video](artifacts/pitch-video/Compound_Pitch_Demo.mp4) are included in [artifacts](artifacts/README.md). The deck contains 20 main slides and six hidden appendix slides. Research figures are explicitly simulated, and commercial plans remain proposals.
+| Material | Summary |
+|---|---|
+| [Editable pitch deck](artifacts/Compound_Pitch_Bold_Edition.pptx) | 20 main slides plus 6 appendix slides |
+| [Recorded demo](artifacts/pitch-video/Compound_Pitch_Demo.mp4) | 4:51 narrated demo |
+| [Artifacts index](artifacts/README.md) | Supporting files and presentation resources |
 
-The application source, migrations and demo assets are included. API credentials, local databases, uploaded content, downloaded model weights, session cookies and build caches remain outside version control.
+Research figures are simulated, and commercial plans remain proposals. API credentials, local databases, uploaded content, downloaded model weights, session cookies, and build caches remain outside version control.
 
 ## Checks
 
-Run `npm run lint` and `npm run build` before sharing changes. `npm run typecheck` checks TypeScript separately.
+Run these verification commands before sharing changes:
+
+```powershell
+npm run lint
+npm run typecheck
+npm run build
+```
