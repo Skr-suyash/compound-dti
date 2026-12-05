@@ -114,7 +114,7 @@ Run these commands in separate terminals when you need explicit control:
 
 The local launcher creates development settings in `.env.local`; keep this file private. Ollama must remain running for embedding-based features.
 
-## Key routes & walkthroughs
+## Key routes & Walkthroughs
 
 | Route or feature | Purpose |
 |---|---|
