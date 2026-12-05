@@ -423,6 +423,16 @@ export function PostThumb({
     >
       {m?.kind === "youtube" ? (
         <VideoPoster media={m} bare={bare} />
+      ) : m?.kind === "clip" ? (
+        <>
+          {m.src.startsWith("/clips/") ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={m.src.replace(/\.mp4$/, ".webp")} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          ) : <CoverArt seed={post.id} topic={post.topic} />}
+          <span className="absolute top-3 left-3 grid size-8 place-items-center rounded-full bg-paper text-ink">
+            <Play className="size-3.5 fill-current" />
+          </span>
+        </>
       ) : m?.kind === "image" ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -484,6 +494,15 @@ export function PostMedia({
 }) {
   const m = post.media;
   if (!m) return null;
+  if (m.kind === "clip") {
+    return variant === "full" ? (
+      <LocalClipPlayer src={m.src} title={post.title} className="mx-auto max-h-[640px] rounded-2xl" />
+    ) : (
+      <div className="relative aspect-video w-full overflow-hidden rounded-2xl">
+        <PostThumb post={post} />
+      </div>
+    );
+  }
   if (m.kind === "youtube") {
     if (variant === "full") return <YouTubePlayer media={m} />;
     return (
@@ -510,4 +529,37 @@ export function PostMedia({
     );
   }
   return null;
+}
+
+export function LocalClipPlayer({
+  src,
+  title,
+  className,
+  onPlay,
+  onTimeUpdate,
+}: {
+  src: string;
+  title: string;
+  className?: string;
+  onPlay?: () => void;
+  onTimeUpdate?: () => void;
+}) {
+  const bundled = src.startsWith("/clips/");
+  return (
+    <video
+      aria-label={title}
+      className={cn("block w-full bg-[#101d18] object-contain", className)}
+      src={src}
+      poster={bundled ? src.replace(/\.mp4$/, ".webp") : undefined}
+      controls
+      controlsList="nodownload nofullscreen noremoteplayback"
+      disablePictureInPicture
+      playsInline
+      preload="metadata"
+      onPlay={onPlay}
+      onTimeUpdate={onTimeUpdate}
+    >
+      {bundled && <track kind="captions" srcLang="en" label="English" src={src.replace(/\.mp4$/, ".vtt")} />}
+    </video>
+  );
 }

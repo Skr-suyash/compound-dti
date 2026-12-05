@@ -29,6 +29,7 @@ import { useComposerDraft } from "@/components/use-composer-draft";
 import { Markdown } from "@/components/domain";
 import {
   SPARK_THEMES,
+  LocalClipPlayer,
   YouTubePlayer,
   sparkBackground,
 } from "@/components/media";
@@ -383,6 +384,8 @@ export default function CreatePage() {
   const [body, setBody] = useState("");
   const [tab, setTab] = useState<"write" | "preview">("write");
   const [image, setImage] = useState<string | null>(null);
+  const [clip, setClip] = useState<string | null>(null);
+  const [clipError, setClipError] = useState("");
   const [alt, setAlt] = useState("");
   const [dragging, setDragging] = useState(false);
   const [videoMeta, setVideoMeta] = useState<{
@@ -408,6 +411,7 @@ export default function CreatePage() {
       url,
       body,
       image,
+      clip,
       alt,
       pollOptions,
       videoMeta,
@@ -424,6 +428,7 @@ export default function CreatePage() {
     setUrl(draft.url);
     setBody(draft.body);
     setImage(draft.image);
+    setClip(draft.clip ?? null);
     setAlt(draft.alt);
     setPollOptions(draft.pollOptions);
     setVideoMeta(draft.videoMeta);
@@ -432,7 +437,8 @@ export default function CreatePage() {
     draftRecovery.restored();
   }
 
-  const vid = kind === "video" ? youtubeId(url) : null;
+  const vid = kind === "video" && !clip ? youtubeId(url) : null;
+  const isShort = !!vid && /^(https?:\/\/)?([\w-]+\.)?youtube\.com\/shorts\//i.test(url.trim());
 
   useEffect(() => {
     if (!vid) return;
@@ -492,7 +498,7 @@ export default function CreatePage() {
     checks.push({ ok: words >= 20, label: "Your take is at least 20 words" });
   }
   if (kind === "video") {
-    checks.push({ ok: !!vid, label: "A valid YouTube link" });
+    checks.push({ ok: !!vid || !!clip, label: "An MP4 or a valid YouTube link" });
     checks.push({
       ok: words >= 20,
       label: "Why it's worth watching (20+ words)",
@@ -544,12 +550,14 @@ export default function CreatePage() {
     if (!canPublish || publishing) return;
     setPublishing(true);
     let media: Media | undefined;
+    if (kind === "video" && clip) media = { kind: "clip", src: clip };
     if (kind === "video" && vid)
       media = {
         kind: "youtube",
         id: vid,
         channel: videoMeta?.channel ?? "YouTube",
         title: videoMeta?.title ?? title,
+        ...(isShort ? { short: true } : {}),
       };
     if (kind === "image" && image)
       media = { kind: "image", src: image, alt: alt.trim() };
@@ -716,7 +724,7 @@ export default function CreatePage() {
               }
               className="w-full resize-none bg-transparent font-serif text-[30px] leading-[1.15] font-medium tracking-[-0.015em] text-ink outline-none placeholder:text-muted/50 md:text-[36px]"
             />
-            {(kind === "link" || kind === "video") && (
+            {(kind === "link" || (kind === "video" && !clip)) && (
               <div className="relative mt-2">
                 {kind === "video" ? (
                   <Video className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -727,7 +735,7 @@ export default function CreatePage() {
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   placeholder={
-                    kind === "video" ? "Paste a YouTube link" : "https://"
+                    kind === "video" ? "Paste a YouTube or Shorts link" : "https://"
                   }
                   className="h-11 w-full rounded-xl border border-line bg-paper pr-4 pl-11 font-mono text-[13.5px] text-ink outline-none focus:border-ink"
                 />
@@ -735,6 +743,49 @@ export default function CreatePage() {
             )}
           </div>
 
+          {kind === "video" && (
+            <div className="space-y-2">
+              {clip ? (
+                <>
+                  <LocalClipPlayer src={clip} title="Uploaded clip preview" className="max-h-72 rounded-2xl" />
+                  <Button type="button" size="sm" variant="outline" onClick={() => setClip(null)}>Remove MP4</Button>
+                </>
+              ) : (
+                <label className="block text-xs font-medium text-ink">
+                  Or upload an MP4 up to 4 MB
+                  <input
+                    type="file"
+                    accept="video/mp4,.mp4"
+                    className="mt-2 block max-w-full text-xs text-body"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (!file) return;
+                      setClipError("");
+                      if (!/\.mp4$/i.test(file.name) || file.size === 0 || file.size > 4194304) {
+                        setClipError("Choose an MP4 up to 4 MB.");
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result === "string") {
+                          setClip(reader.result.replace(/^data:[^;]+;/, "data:video/mp4;"));
+                        }
+                      };
+                      reader.onerror = () => setClipError("The video could not be read.");
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
+              )}
+              {clipError && <p className="text-xs text-ember" role="alert">{clipError}</p>}
+            </div>
+          )}
+          {(isShort || (kind === "video" && clip)) && (
+            <p className="text-xs leading-relaxed text-body">
+              Videos up to three minutes can appear in Clips after a moderator reviews the full video and audio.
+            </p>
+          )}
           {kind === "video" && vid && (
             <div className="px-6 pt-5 md:px-8">
               <YouTubePlayer

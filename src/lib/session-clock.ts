@@ -6,6 +6,7 @@ export function registerSessionFlush(callback: () => Promise<void>) {
   };
 }
 export const flushSessionClock = () => flush();
+export const SESSION_ACTIVITY_EVENT = "compound:session-activity";
 
 /** Browser time is independent of database acknowledgments. */
 class LocalSessionClock {

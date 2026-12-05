@@ -102,6 +102,7 @@ export async function newAnalysis(
     postId?: string;
     complete?: boolean;
     videoPath?: string;
+    videoAsset?: boolean;
     videoHash?: string;
     videoVersion?: string;
   },
@@ -131,10 +132,9 @@ export async function newAnalysis(
       };
     else
       requireCondition(
-        input.source === "youtube" &&
-          post.media?.kind === "youtube" &&
-          post.media.id === input.sourceId &&
-          input.title === post.title,
+        input.title === post.title &&
+          ((input.source === "youtube" && post.media?.kind === "youtube" && post.media.id === input.sourceId) ||
+            (input.videoAsset && post.media?.kind === "clip")),
         400,
         "CONTENT_MISMATCH",
         "This analysis does not match the linked post. Inspect it as separate content instead.",
@@ -142,7 +142,7 @@ export async function newAnalysis(
   }
   const segments = parseTranscript(input.transcript);
   analysisSegments(segments);
-  if (!input.videoPath && input.source !== "youtube")
+  if (!input.videoPath && !input.videoAsset && input.source !== "youtube")
     requireCondition(
       segments.length && segments.some((s) => s.text.trim()),
       400,
@@ -150,7 +150,7 @@ export async function newAnalysis(
       "Paste a transcript or choose an uploaded video.",
     );
   const id = randomUUID();
-  const source = input.videoPath ? "video" : (input.source ?? "text");
+  const source = input.videoPath || input.videoAsset ? "video" : (input.source ?? "text");
   const contentHash = createHash("sha256")
     .update(
       JSON.stringify({
@@ -170,7 +170,7 @@ export async function newAnalysis(
       input.postId ?? null,
       input.title,
       source,
-      input.videoPath
+      source === "video"
         ? (input.videoVersion ?? "default")
         : (input.sourceId ?? null),
       contentHash,
@@ -348,7 +348,12 @@ async function attachPost(db: Db, row: JobRow, report: LensReport) {
         })[key],
     );
   await db.query(
-    `UPDATE posts SET ai=ai||$3::jsonb,quality_state=$4,quality_reason=$5,quality_policy=$6,quality_decided_at=now(),status=CASE WHEN $4='allow' THEN 'screened' ELSE 'held' END
+    `UPDATE posts SET ai=ai||$3::jsonb,
+      quality_state=CASE WHEN $4='allow' AND (media @> '{"kind":"youtube","short":true}' OR media->>'kind'='clip') THEN 'review' ELSE $4 END,
+      quality_reason=CASE WHEN $4='allow' AND (media @> '{"kind":"youtube","short":true}' OR media->>'kind'='clip') THEN
+        'The model check cleared. A moderator must review the full video and audio before distribution in Clips.' ELSE $5 END,
+      quality_policy=$6,quality_decided_at=now(),
+      status=CASE WHEN $4='allow' AND NOT coalesce(media @> '{"kind":"youtube","short":true}' OR media->>'kind'='clip',false) THEN 'screened' ELSE 'held' END
       WHERE id=$1 AND author_id=$2 AND quality_revision=$7 AND quality_job_id=$8 AND quality_reviewed_by IS NULL AND status<>'removed'`,
     [
       row.post_id,
@@ -456,21 +461,15 @@ async function executeAnalysis(id: string, fresh = false) {
         runToken,
         "Running the trained video, audio, and transcript model",
       );
-      requireCondition(
-        row.video_path,
-        400,
-        "VIDEO_MISSING",
-        "The uploaded video is missing. Upload it again.",
-      );
-      const root = path.resolve(process.cwd(), ".local", "lens-uploads");
-      const file = path.resolve(row.video_path);
-      requireCondition(
-        file.startsWith(root + path.sep),
-        400,
-        "INVALID_VIDEO_PATH",
-        "Invalid video location.",
-      );
-      const data = await readFile(file);
+      let data: Buffer;
+      if (row.video_path) {
+        const root = path.resolve(process.cwd(), ".local", "lens-uploads");
+        const file = path.resolve(row.video_path);
+        requireCondition(file.startsWith(root + path.sep), 400, "INVALID_VIDEO_PATH", "Invalid video location.");
+        data = await readFile(file);
+      } else {
+        data = await postClipData(row.owner_id, row.post_id, row.post_revision);
+      }
       const form = new FormData();
       form.set(
         "video",
@@ -637,6 +636,17 @@ export async function enqueueAnalysis(
   return lane.tail;
 }
 
+async function postClipData(owner: string, postId: string | null, revision: string | null) {
+  const result = await database().query<{ data: Buffer }>(
+    `SELECT a.data FROM posts p JOIN media_assets a ON '/api/v1/media/' || a.id = p.media->>'src'
+     WHERE p.id=$1 AND p.author_id=$2 AND p.quality_revision=$3 AND p.media->>'kind'='clip'
+     AND a.owner_id=p.author_id AND a.content_type='video/mp4'`,
+    [postId, owner, revision],
+  );
+  requireCondition(result.rows[0], 400, "VIDEO_MISSING", "The uploaded video is missing.");
+  return result.rows[0].data;
+}
+
 /** Called only after the publishing transaction commits. */
 export async function inspectPublishedPost(user: Account, id: string) {
   const row = (
@@ -660,12 +670,17 @@ export async function inspectPublishedPost(user: Account, id: string) {
   )
     return;
   try {
+    const videoAsset = row.media?.kind === "clip";
+    const videoHash = videoAsset
+      ? createHash("sha256").update(await postClipData(user.id, id, row.quality_revision)).digest("hex")
+      : undefined;
     const job = await newAnalysis(user, {
       postId: id,
       title: row.title,
       transcript: "",
-      source: row.media?.kind === "youtube" ? "youtube" : "post",
+      source: videoAsset ? undefined : row.media?.kind === "youtube" ? "youtube" : "post",
       ...(row.media?.kind === "youtube" ? { sourceId: row.media.id } : {}),
+      ...(videoAsset ? { videoAsset, videoHash } : {}),
       complete: true,
     });
     await enqueueAnalysis(job);

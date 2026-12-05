@@ -17,6 +17,7 @@ import {
   ArrowUpRight,
   Menu,
   Presentation,
+  Clapperboard,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -29,11 +30,14 @@ import { Toaster } from "./toast";
 import { SessionBar } from "./intentional-session";
 import { Avatar } from "./ui";
 
+const CLIPS = { href: "/clips", label: "Clips", Icon: Clapperboard };
+
 const NAV = [
   { href: "/feed", label: "Your space", Icon: Sunrise },
   { href: "/explore", label: "Explore", Icon: Compass },
   { href: "/circles", label: "Circles", Icon: CircleDot },
   { href: "/activity", label: "Activity", Icon: Bell },
+  CLIPS,
 ];
 const NAV_SECONDARY = [
   { href: "/demo", label: "Guided demo", Icon: Presentation },
@@ -262,10 +266,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
       >
-        <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center">
+        <div className="mx-auto grid h-16 max-w-md grid-cols-6 items-center">
           {[
             { href: "/feed", label: "Home", Icon: Sunrise },
             NAV[1]!,
+            CLIPS,
             { href: "/create", label: "Write", Icon: PenLine },
             { href: "/circles", label: "Circles", Icon: CircleDot },
             { href: `/u/${user.handle}`, label: "You", Icon: UserRound },

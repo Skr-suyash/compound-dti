@@ -1,0 +1,23 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.000
+A good Git commit has one job. Fix a typo
+or add a test, and keep those changes
+
+00:00:05.000 --> 00:00:10.000
+separate if they are unrelated.
+
+00:00:10.000 --> 00:00:15.000
+Run git diff before staging. Read the
+lines that changed and check that each
+
+00:00:15.000 --> 00:00:20.000
+one belongs to the same task.
+
+00:00:20.000 --> 00:00:25.000
+Write a message that says what the change
+does, such as Add a test for empty input.
+
+00:00:25.000 --> 00:00:30.000
+Small commits are easier for someone else
+to review.
