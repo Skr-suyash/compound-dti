@@ -8,7 +8,7 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Ollama](https://img.shields.io/badge/Ollama-000000?style=for-the-badge&logo=ollama&logoColor=white)](https://ollama.com/)
-[![Groq](https://img.shields.io/badge/Groq-F55036?style=for-the-badge&logo=groq&logoColor=white)](https://groq.com/)
+[![Gemini](https://img.shields.io/badge/Gemini-4285F4?style=for-the-badge)](https://ai.google.dev/)
 [![Lens AI](https://img.shields.io/badge/Lens_AI-4F46E5?style=for-the-badge&logo=openai&logoColor=white)](LENS.md)
 
 </div>
@@ -41,7 +41,7 @@ flowchart LR
     N[Next.js] --> P[PostgreSQL]
     N --> L[Lens Video Worker]
     N --> O[Ollama Embeddings]
-    N --> G[Creator Coach - Groq]
+    N --> G[Creator Coach - Gemini]
     L --> Q[Publication Quality Gate]
     O --> Q
     G --> Q
@@ -82,7 +82,7 @@ See [LENS.md](LENS.md) for the trained video-model integration, publication qual
 | Python environment | Complete the one-time [Lens model setup](LENS.md#start-the-demo) |
 | Video checkpoints | Download the required [Lens](LENS.md) classifier checkpoints |
 | Ollama embeddings | Install and run Ollama with the embedding model |
-| Hosted review | Add `GROQ_API_KEY` to the private `.env.local` file |
+| Hosted review | Add `GEMINI_API_KEY` to the private `.env.local` file |
 
 Use [.env.example](.env.example) and [BACKEND.md](BACKEND.md) when connecting an existing PostgreSQL server or configuring email delivery.
 

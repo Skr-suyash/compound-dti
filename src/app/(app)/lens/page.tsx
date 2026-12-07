@@ -28,6 +28,7 @@ import { motion } from "motion/react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
+import { LensVerification } from "@/components/lens-verification";
 import { api } from "@/lib/api";
 import { LENS_DEMOS } from "@/lib/lens-demos";
 import {
@@ -445,12 +446,12 @@ function LensWorkspace({ postId }: { postId: string | null }) {
             {!status
               ? "Checking AI service"
               : status.analysisReady
-                ? status.analysisProvider === "groq"
+                ? status.analysisProvider !== "ollama"
                   ? "Hosted AI ready"
                   : "Local AI ready"
                 : status.analysisConfigured
-                  ? "AI service unavailable"
-                  : "Add Groq API key"}
+                  ? (status.analysisError ?? "AI service unavailable")
+                  : "Hosted AI key missing"}
           </span>
           <span className="rounded-full bg-paper-2 px-3 py-1.5">
             {status?.videoReady ? "6 video checkpoints ready" : "Text analysis"}
@@ -1437,6 +1438,7 @@ function LensWorkspace({ postId }: { postId: string | null }) {
                     <li key={i}>• {text}</li>
                   ))}
                 </ul>
+                <LensVerification verification={report.semantic.verification} />
                 <p className="mt-4 border-t border-ochre/20 pt-3 text-[10px] text-muted">
                   Video checkpoint:{" "}
                   <a
@@ -1450,7 +1452,9 @@ function LensWorkspace({ postId }: { postId: string | null }) {
                   · Transcript runtime:{" "}
                   <a
                     href={
-                      report.semantic.model.startsWith("groq/")
+                      report.semantic.model.startsWith("gemini/")
+                        ? "https://ai.google.dev/gemini-api/docs"
+                        : report.semantic.model.startsWith("groq/")
                         ? "https://console.groq.com/docs"
                         : "https://github.com/ollama/ollama"
                     }
@@ -1458,7 +1462,9 @@ function LensWorkspace({ postId }: { postId: string | null }) {
                     rel="noreferrer"
                     className="underline"
                   >
-                    {report.semantic.model.startsWith("groq/")
+                    {report.semantic.model.startsWith("gemini/")
+                      ? "Gemini"
+                      : report.semantic.model.startsWith("groq/")
                       ? "Groq"
                       : "Ollama"}
                   </a>

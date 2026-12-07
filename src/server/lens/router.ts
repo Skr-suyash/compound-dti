@@ -197,7 +197,7 @@ export async function lensApi(request: Request, segments: string[]) {
         ollama<{ models: { name: string }[] }>("tags", undefined, 3000),
         worker<{ checkpoints: boolean }>("health", undefined, undefined, 2000),
         classifierInfo(),
-        analysisProvider() === "groq"
+        analysisProvider() !== "ollama"
           ? hostedModelStatus()
           : Promise.resolve(null),
       ]);
@@ -211,7 +211,7 @@ export async function lensApi(request: Request, segments: string[]) {
         analysisProvider: analysisProvider(),
         analysisConfigured: analysisConfigured(),
         analysisReady:
-          analysisProvider() === "groq"
+          analysisProvider() !== "ollama"
             ? hosted.status === "fulfilled" && Boolean(hosted.value?.ready)
             : names.some(
                 (name) =>
@@ -219,7 +219,7 @@ export async function lensApi(request: Request, segments: string[]) {
                   name === `${analysisModel()}:latest`,
               ),
         analysisError:
-          analysisProvider() === "groq"
+          analysisProvider() !== "ollama"
             ? hosted.status === "fulfilled"
               ? (hosted.value?.error ?? null)
               : "Hosted service status unavailable."

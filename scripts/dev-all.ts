@@ -6,6 +6,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { Client } from "pg";
+import { analysisConfigured, analysisKeyName } from "../src/server/lens/provider";
 
 const root = process.cwd();
 loadEnvConfig(root, true);
@@ -132,8 +133,8 @@ async function main() {
   try { await access(python); }
   catch { throw new Error("Set up the Python environment in LENS.md before running dev:all."); }
   if (!process.env.LENS_WORKER_TOKEN) throw new Error("Run npm run lens:weights first. See LENS.md for one-time model setup.");
-  if ((process.env.LENS_ANALYSIS_PROVIDER ?? "groq") === "groq" && !process.env.GROQ_API_KEY?.trim())
-    throw new Error("Add GROQ_API_KEY to .env.local for hosted review, then run dev:all again.");
+  if (!analysisConfigured())
+    throw new Error(`Add ${analysisKeyName()} to .env.local for hosted review, then run dev:all again.`);
 
   const dbPort = Number(process.env.LOCAL_POSTGRES_PORT ?? 55432);
   const configured = process.env.DATABASE_URL;
@@ -203,7 +204,7 @@ async function main() {
     await waitFor("Next.js", () => appReady(port), 120000);
   }
   log(`Ready: http://localhost:${port}/demo (or /lens). Press Ctrl+C to stop.`);
-  log("Existing services will stay running. Groq runs online; video models load on the first video request.");
+  log("Existing services will stay running. Video models load on the first video request.");
 }
 
 main().catch((error) => {

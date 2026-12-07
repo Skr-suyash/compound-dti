@@ -70,7 +70,6 @@ async function main() {
     : "";
   const config = {
     LENS_OLLAMA_URL: "http://127.0.0.1:11434",
-    LENS_ANALYSIS_MODEL: "llama3.1:8b",
     LENS_EMBED_MODEL: "nomic-embed-text",
     LENS_WORKER_URL: "http://127.0.0.1:8001",
     LENS_WORKER_TOKEN: randomBytes(32).toString("hex"),

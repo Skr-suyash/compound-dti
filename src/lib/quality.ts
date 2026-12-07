@@ -1,5 +1,5 @@
 import type { LensReport, LensSignalId } from "./lens-types";
-export const QUALITY_POLICY = "compound-quality-2";
+export const QUALITY_POLICY = "compound-quality-3";
 export interface QualityDecision {
   outcome: "allow" | "review" | "flag";
   policy: string;
@@ -37,6 +37,13 @@ export function evaluateQuality(
       "Some proposed quotations could not be grounded in the source.",
     );
   if (s.uncertainty.length) limitations.push(...s.uncertainty);
+  for (const check of s.verification?.claims ?? []) {
+    if (check.status !== "supported")
+      limitations.push(`Fact check (${check.status}): ${check.claim}`);
+  }
+  const advertising = s.verification?.advertising;
+  if (advertising?.status === "misleading" || advertising?.status === "suspected_undisclosed")
+    limitations.push(`Advertising needs review: ${advertising.finding.explanation}`);
   if (s.review?.promiseDelivery === "unclear")
     limitations.push("The audience payoff is unclear.");
   if (report.video) {

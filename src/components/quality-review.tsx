@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "./ui";
 import { CreatorCoach } from "./creator-coach";
 import { LocalClipPlayer, YouTubePlayer } from "./media";
+import { LensVerification } from "./lens-verification";
 
 export function QualityBadge({ post }: { post: Post }) {
   if (post.isSeed) return null;
@@ -174,6 +175,7 @@ export function QualityReview({ post }: { post: Post }) {
           )}
         </div>
       )}
+      <LensVerification verification={report?.semantic.verification} />
       {report && (
         <details className="mt-5">
           <summary className="cursor-pointer text-[12px] font-medium text-value">
