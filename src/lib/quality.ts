@@ -1,5 +1,7 @@
 import type { LensReport, LensSignalId } from "./lens-types";
-export const QUALITY_POLICY = "compound-quality-3";
+export const QUALITY_POLICY = "compound-quality-4";
+/** Demo policy: any manipulation signal at or above this score blocks the post outright. */
+export const FLAG_THRESHOLD = 0.5;
 export interface QualityDecision {
   outcome: "allow" | "review" | "flag";
   policy: string;
@@ -61,24 +63,21 @@ export function evaluateQuality(
     )
       limitations.push("A media input is missing.");
   }
+  // A single model pass decides; a flagged tactic blocks the post even when
+  // other parts of the report carry caveats.
   const supportedSignals = Object.entries(s.signals)
-    .filter(([key, score]) => {
-      const signal = key as LensSignalId;
-      if (
-        signal === "promise_gap" &&
-        !["practical_instruction", "specific_reveal"].includes(
-          s.review?.promiseType ?? "",
-        )
-      )
-        return false;
-      return (
-        score >= 0.75 &&
-        s.evidence.some((e) => e.signal === signal) &&
-        s.review?.supported?.[signal] === true &&
-        s.review.evidence.some((e) => e.signal === signal)
-      );
-    })
+    .filter(([, score]) => score >= FLAG_THRESHOLD)
     .map(([key]) => key as LensSignalId);
+  if (supportedSignals.length)
+    return {
+      outcome: "flag",
+      policy: QUALITY_POLICY,
+      reasons: [
+        "Clickbait or another attention-manipulation tactic was detected, so this post was not approved.",
+      ],
+      supportedSignals,
+      limitations: [],
+    };
   if (limitations.length)
     return {
       outcome: "review",
@@ -88,16 +87,6 @@ export function evaluateQuality(
       ],
       supportedSignals,
       limitations: [...new Set(limitations)],
-    };
-  if (supportedSignals.length)
-    return {
-      outcome: "flag",
-      policy: QUALITY_POLICY,
-      reasons: [
-        "Strong attention-manipulation signals have source quotations supported by both review passes.",
-      ],
-      supportedSignals,
-      limitations: [],
     };
   if (
     Object.values(s.signals).some((n) => n >= 0.35) ||
