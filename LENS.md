@@ -2,6 +2,10 @@
 
 Compound Lens combines a reused trained video classifier, a hosted transcript reviewer, a small locally trained classifier, and actual community feedback. It is a working research prototype for English content. It does not establish that a clip causes addiction or that a universal brainrot definition has been solved.
 
+## Gemini review and fact-checking
+
+The web backend defaults to Gemini 3.5 Flash-Lite for transcript review and Creator Coach. Lens searches the web through [Tavily](https://www.tavily.com/pricing) for material claims, then asks Gemini to assess the returned evidence. Reports show the source links cited in the review. Set a server-side Tavily key on the free tier for up to 1,000 basic searches per month. Unverified or disputed material claims and suspected deceptive or undisclosed promotion route to human review under `compound-quality-3`. Attention flags still require corroborated transcript evidence. The reviewer and contextual pass share a 120-second default deadline. Local video inference and embeddings run as before.
+
 ## Full transcript coverage - 4 December 2026
 
 The transcript reviewer now receives every accepted source segment, including the ending. It no longer selects only 40 beginning/middle/end segments or silently skips text after 11,000 characters. Compact numbered source lines retain the exact IDs used to verify quotations. Reports record reviewed and total segment/character counts under `transcriptCoverage`; rubric 14 invalidates earlier sampled-analysis caches while retaining reader-feedback identity.
@@ -12,7 +16,7 @@ The reported computer-science video was re-inspected with all 429 caption segmen
 
 ## Hosted review - 27 November 2026
 
-Text and transcript review now use Groq's `openai/gpt-oss-20b` with strict JSON output, low reasoning effort, and a shared 20-second budget across primary/context passes. Keys stay in server environment variables. Only the title and supplied transcript are sent to Groq; local video extraction and the learned classifier remain in place. There is no silent fallback to the slow local reviewer on a hosted failure.
+The original hosted rollout used Groq's `openai/gpt-oss-20b` with a shared 20-second budget across primary and contextual passes. The measurements below describe that rollout.
 
 The API key and selected-model access were checked against Groq. Four fresh diagnostic jobs completed in approximately 0.8-1.5 seconds, including the local learned classifier, with allow/flag/allow/review routing for ordinary subscription, withheld template, comedy, and missing context. These are observed prototype examples, not a latency guarantee or an independent accuracy benchmark. A fresh app request completed in 1.5 seconds; the existing 11-second video fixture completed in 32.3 seconds overall, with 29.1 seconds of local video work and 0.7 seconds of hosted review. The previous local 11-second video job took 93.4 seconds overall, including 68.8 seconds of local LLM review and 20.4 seconds of video processing. Hosted review does not remove local video processing time.
 
@@ -33,7 +37,7 @@ Other repositories are useful but serve different purposes:
 | [DeepRot](https://github.com/loulyp/DeepRot) | Video training notebook | A research alternative; the inspected tree did not include a ready checkpoint |
 | [Text brainrot classifier models](https://github.com/zjefersound/text-brainrot-classifier-models) | BERT and BERTweet training scripts | Useful starting code for later training; committed ready weights were not present |
 | [TruthLens](https://github.com/pt2710/TruthLens) | A larger multimodal analysis and human-review application | Relevant design reference, rather than the smallest reusable component |
-| [Groq](https://console.groq.com/docs/structured-outputs) | Hosted structured transcript review | Default reviewer; server-side API key required |
+| [Gemini](https://ai.google.dev/gemini-api/docs/google-search) | Hosted transcript review and grounded fact-checking | Default reviewer; server-side API key required |
 | [Ollama](https://github.com/ollama/ollama) | Local embeddings and optional offline review | Learned classifier embeddings; explicit local review alternative |
 
 No claim of general accuracy is inherited from an upstream README. Backbone licenses, application licenses, and checkpoint redistribution permissions are separate. Downloaded weights stay in ignored local storage; see the upstream note before redistributing them.
@@ -51,10 +55,11 @@ After the one-time configuration and model installation below, `npm run dev:all`
 The app requires the PostgreSQL setup in [BACKEND.md](BACKEND.md). Configure the server's `.env.local`:
 
 ```env
-LENS_ANALYSIS_PROVIDER=groq
-LENS_ANALYSIS_MODEL=openai/gpt-oss-20b
-LENS_ANALYSIS_TIMEOUT_MS=20000
-GROQ_API_KEY=your-server-side-key
+LENS_ANALYSIS_PROVIDER=gemini
+LENS_ANALYSIS_MODEL=gemini-3.5-flash-lite
+LENS_ANALYSIS_TIMEOUT_MS=120000
+GEMINI_API_KEY=your-server-side-key
+TAVILY_API_KEY=your-server-side-tavily-key
 ```
 
 For the learned classifier and local video pipeline, on a new machine:
@@ -187,7 +192,7 @@ The final prepared-script runs produced fused model estimates of approximately 7
 
 Migration `006_quality_gate.sql` connects the model pipeline to publication. New content stays private as pending, review, or flag; only an allow decision or an explicit moderator approval releases it. Existing non-seed content is moved into the review state rather than silently declared checked. Seed content stays explicitly illustrative, and its model approval is not claimed. Migration `007_social_topics.sql` adds Everyday Life and Arts & Culture.
 
-The current transcript engine is `compound-lens-rubric-14`, with policy `compound-quality-2`. The contextual pass classifies the type of audience promise, identifies the actual payoff, and supplies its own source quotations. A narrative, joke, or opinion/review that actually supplies its matching payoff does not acquire a promise gap merely for being nonliteral. Automatic promise-gap flags require a practical instruction or specific reveal. Both passes use the same base model; this is corroboration within a prototype workflow, not independent model validation.
+The current transcript engine is `compound-lens-rubric-16`, with policy `compound-quality-3`. The contextual pass classifies the type of audience promise, identifies the actual payoff, and supplies its own source quotations. A narrative, joke, or opinion/review that actually supplies its matching payoff does not acquire a promise gap merely for being nonliteral. Automatic promise-gap flags require a practical instruction or specific reveal. Both passes use the same base model; this is corroboration within a prototype workflow, not independent model validation.
 
 A strong supported tactic requires primary and contextual evidence grounded in the numbered source. Partial context, failed quote checks, unclear payoff, missing inputs, and substantial video disagreement cause review. Neither the learned classifier nor the video score alone can establish an automatic flag. Images and external links without their actual target content still require review. A complete YouTube caption track can receive an automatic transcript decision; its caption-only scope is disclosed separately, and a specific unresolved visual dependency can still require review.
 

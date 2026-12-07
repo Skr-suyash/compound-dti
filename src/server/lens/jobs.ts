@@ -21,6 +21,7 @@ import {
   analysisIdentity,
   analysisProvider,
   analysisConfigured,
+  analysisKeyName,
 } from "./provider";
 import { expireStalledJob, failJob } from "./job-state";
 import { predictClassifier } from "./learning";
@@ -316,7 +317,7 @@ function fusedRisk(
 }
 
 function assessmentFor(
-  report: Pick<LensReport, "semantic" | "video" | "modelRisk" | "coverage">,
+  report: Pick<LensReport, "semantic" | "video" | "modelRisk" | "coverage" | "quality">,
 ): LensReport["assessment"] {
   const disagreement =
     report.video &&
@@ -328,7 +329,7 @@ function assessmentFor(
     ? "needs_context"
     : report.modelRisk >= 0.58
       ? "review_suggested"
-      : report.modelRisk < 0.34
+      : report.modelRisk < 0.34 && report.quality?.outcome !== "review"
         ? "likely_worthwhile"
         : "needs_context";
 }
@@ -397,6 +398,7 @@ async function executeAnalysis(id: string, fresh = false) {
             `SELECT * FROM lens_jobs WHERE content_hash=$1 AND status='complete' AND id<>$2
          AND complete_transcript=$3 AND report->'semantic'->>'engine'=$4
          AND report->'semantic'->>'model'=$5
+         AND report #>> '{semantic,verification,searchIncomplete}' IS DISTINCT FROM 'true'
          AND (source<>'video' OR source_id IS NOT DISTINCT FROM $6)
          ORDER BY created_at DESC LIMIT 1`,
             [
@@ -419,8 +421,8 @@ async function executeAnalysis(id: string, fresh = false) {
         )),
       };
       report.modelRisk = fusedRisk(report);
-      report.assessment = assessmentFor(report);
       report.quality = evaluateQuality(report, row.complete_transcript);
+      report.assessment = assessmentFor(report);
       await transaction(async (db) => {
         const saved = await db.query(
           "UPDATE lens_jobs SET status='complete',stage='Ready from an earlier model run',report=$2,transcript=$3,updated_at=now() WHERE id=$1 AND run_token=$4 AND status='running'",
@@ -439,7 +441,7 @@ async function executeAnalysis(id: string, fresh = false) {
       analysisConfigured(),
       503,
       "MODEL_NOT_CONFIGURED",
-      "Hosted review is not configured. Add GROQ_API_KEY to .env.local, then retry. Your post remains private.",
+      `Hosted review is not configured. Add ${analysisKeyName()} to .env.local, then retry. Your post remains private.`,
     );
     let video: VideoPrediction | null = null;
     if (row.source === "youtube") {
@@ -503,7 +505,7 @@ async function executeAnalysis(id: string, fresh = false) {
     await stage(
       id,
       runToken,
-      analysisProvider() === "groq"
+      analysisProvider() !== "ollama"
         ? `Reading all ${row.transcript.length} transcript segments with hosted AI`
         : `Reading all ${row.transcript.length} transcript segments locally`,
     );
@@ -561,8 +563,8 @@ async function executeAnalysis(id: string, fresh = false) {
       computedAt: new Date().toISOString(),
       cached: false,
     };
-    report.assessment = assessmentFor(report);
     report.quality = evaluateQuality(report, row.complete_transcript);
+    report.assessment = assessmentFor(report);
     await transaction(async (db) => {
       const saved = await db.query(
         "UPDATE lens_jobs SET status='complete',stage='Evidence ready',report=$2,updated_at=now() WHERE id=$1 AND run_token=$3 AND status='running'",
@@ -617,7 +619,7 @@ export async function enqueueAnalysis(
   >());
   let lanes = queues.get(group);
   if (!lanes) {
-    lanes = Array.from({ length: group === "groq" ? 2 : 1 }, () => ({
+    lanes = Array.from({ length: group === "groq" || group === "gemini" ? 2 : 1 }, () => ({
       tail: Promise.resolve(),
       pending: 0,
     }));

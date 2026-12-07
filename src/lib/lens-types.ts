@@ -33,6 +33,20 @@ export interface LensSemantic {
   model: string;
   durationMs: number;
   evidenceRejected: number;
+  verification?: {
+    claims: {
+      segmentId: number;
+      claim: string;
+      explanation: string;
+      status: "supported" | "contradicted" | "misleading" | "unverified";
+    }[];
+    advertising: {
+      status: "none" | "disclosed" | "suspected_undisclosed" | "misleading";
+      finding: { segmentId: number; explanation: string };
+    } | null;
+    sources: { title: string; url: string }[];
+    searchIncomplete?: boolean;
+  };
   review?: {
     promiseType?:
       | "practical_instruction"
@@ -117,7 +131,7 @@ export interface LensJob {
 }
 export interface LensStatus {
   ollama: boolean;
-  analysisProvider: "groq" | "ollama";
+  analysisProvider: "gemini" | "groq" | "ollama";
   analysisConfigured: boolean;
   analysisReady: boolean;
   analysisError: string | null;

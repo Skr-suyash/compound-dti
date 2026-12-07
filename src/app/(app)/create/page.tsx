@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { QualityReview } from "@/components/quality-review";
 import { useComposerDraft } from "@/components/use-composer-draft";
 import { Markdown } from "@/components/domain";
@@ -126,9 +126,7 @@ function PublishOverlay({
   postId,
   onClose,
 }: {
-  topic: TopicId;
   postId: string;
-  kind: Kind;
   onClose: () => void;
 }) {
   const post = useStore((s) => s.posts.find((p) => p.id === postId));
@@ -363,6 +361,38 @@ function SparkBuilder({
 
 export default function CreatePage() {
   const router = useRouter();
+  const [lastPublished, setLastPublished] = useState<string | null>(null);
+  const [showReview, setShowReview] = useState(false);
+
+  // Cached pages retain state when hidden. Dismiss the completed post's overlay
+  // on navigation while keeping any unfinished draft in the editor.
+  useLayoutEffect(() => () => setShowReview(false), []);
+
+  return (
+    <>
+      <Composer
+        key={lastPublished ?? "draft"}
+        onPublished={(id) => {
+          setLastPublished(id);
+          setShowReview(true);
+        }}
+      />
+      <AnimatePresence>
+        {showReview && lastPublished && (
+          <PublishOverlay
+            postId={lastPublished}
+            onClose={() => {
+              setShowReview(false);
+              router.push(`/studio/${lastPublished}`);
+            }}
+          />
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
+
+function Composer({ onPublished }: { onPublished: (id: string) => void }) {
   const params = useSearchParams();
   const user = useStore((s) => s.user);
   const posts = useStore((s) => s.posts);
@@ -398,7 +428,6 @@ export default function CreatePage() {
     { kicker: "", text: "", visual: "none" },
     { kicker: "", text: "", visual: "none" },
   ]);
-  const [published, setPublished] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -592,7 +621,7 @@ export default function CreatePage() {
     });
     if (id) {
       await draftRecovery.clear().catch(() => {});
-      setPublished(id);
+      onPublished(id);
     }
     setPublishing(false);
   };
@@ -1124,16 +1153,6 @@ export default function CreatePage() {
         </div>
       </aside>
 
-      <AnimatePresence>
-        {published && (
-          <PublishOverlay
-            topic={topic}
-            kind={kind}
-            postId={published}
-            onClose={() => router.push(`/studio/${published}`)}
-          />
-        )}
-      </AnimatePresence>
     </div>
   );
 }
